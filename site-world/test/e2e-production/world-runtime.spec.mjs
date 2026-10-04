@@ -60,7 +60,7 @@ test('loads the built same-origin runtime and keeps a real project link', async 
 });
 
 test('shows the static project link when the production entry is blocked', async ({ page }) => {
-  await page.route('**/assets/world/runtime/world.js', (route) => route.abort());
+  await page.route('**/assets/world/runtime/world.js*', (route) => route.abort());
   await page.goto('/site-world/test/fixtures/production-host.html');
 
   await expect(page.getByRole('status')).toHaveText('场景暂不可用，请使用下方项目入口');

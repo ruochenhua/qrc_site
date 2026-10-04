@@ -317,7 +317,7 @@
         });
         host.addEventListener('qrc-world:error', showWorldFallback);
 
-        import('/assets/world/runtime/world.js')
+        import('/assets/world/runtime/world.js?v=20261004-bgm-autoplay-wasd')
             .then(({ mountWorld }) => {
                 const width = Math.max(320, window.innerWidth);
                 const height = Math.max(240, window.innerHeight);

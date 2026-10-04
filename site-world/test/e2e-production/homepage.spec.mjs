@@ -89,7 +89,7 @@ test('serves all three bundled music tracks as playable audio resources', async 
 });
 
 test('keeps the project shelf usable when the world runtime is unavailable', async ({ page }) => {
-  await page.route('**/assets/world/runtime/world.js', (route) => route.abort());
+  await page.route('**/assets/world/runtime/world.js*', (route) => route.abort());
   await page.goto('/');
 
   await expect(page.getByRole('status')).toHaveText('小镇暂不可用，下方作品入口仍可正常使用。');

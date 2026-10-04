@@ -1,7 +1,7 @@
 # QRC Site BGM Player Execution Plan
 
 **Status:** User-authorized production push
-**Branch:** `codex/qrcsite-wasd-focus`
+**Branch:** `codex/qrcsite-runtime-cache-bust`
 **Scope:** Full-screen RPG homepage BGM player. The Bard NPC remains a later integration.
 
 ## Product decisions
@@ -66,7 +66,7 @@
 - [x] Show the local result for user review before any production push.
 - [x] User reviewed the result and approved the production push.
 
-**Release acceptance:** no missing or external runtime audio requests, no duplicate players, default playback is attempted on entry at the saved volume/mute settings, a later user gesture retries browser-blocked autoplay, clean loop transitions, correct preference restore, and all project/world controls remain usable. A push to `main` is a production action because Baota syncs that branch; the current user explicitly authorized this push.
+**Release acceptance:** no missing or external runtime audio requests, no duplicate players, default playback is attempted on entry at the saved volume/mute settings, a later user gesture retries browser-blocked autoplay, cache-busting ensures visitors fetch the new runtime, clean loop transitions, correct preference restore, and all project/world controls remain usable. A push to `main` is a production action because Baota syncs that branch; the current user explicitly authorized this push.
 
 ### Later — Bard NPC integration
 
