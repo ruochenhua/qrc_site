@@ -202,6 +202,101 @@ test('reduced-motion preference is detected and the mobile viewport retains the 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('background music player supports fixed tracks, shuffle, volume, mute, and dialog focus', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      this.dispatchEvent(new Event('playing'));
+      return Promise.resolve();
+    };
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/test/fixtures/world-host.html');
+  const host = page.locator('#world-host');
+  await expect(host).toHaveAttribute('data-world-ready', 'true');
+
+  const launcher = page.getByRole('button', { name: /打开背景音乐列表/ });
+  await launcher.click();
+  const dialog = page.getByRole('dialog', { name: '挑一段旅途配乐' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('group', { name: '选择固定曲目' }).getByRole('button')).toHaveCount(3);
+  const currentTrack = dialog.locator('.qrc-music-player__track.is-selected');
+  const chosenTrackId = await currentTrack.getAttribute('data-track-id');
+  await currentTrack.click();
+  await expect(host).toHaveAttribute('data-music-mode', 'fixed');
+  await expect(host).toHaveAttribute('data-music-track', chosenTrackId);
+  await dialog.getByRole('button', { name: '播放背景音乐' }).click();
+  await expect(host).toHaveAttribute('data-music-state', 'playing');
+
+  await dialog.locator('input[type="range"]').evaluate((input) => {
+    input.value = '0.6';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(dialog.locator('.qrc-music-player__volume-value')).toHaveText('60%');
+  await dialog.getByRole('button', { name: '静音' }).click();
+  await expect(host).toHaveAttribute('data-music-muted', 'true');
+
+  const previousTrack = await host.getAttribute('data-music-track');
+  await dialog.getByRole('button', { name: '开启随机' }).click();
+  await expect(host).toHaveAttribute('data-music-mode', 'shuffle');
+  await expect.poll(() => host.getAttribute('data-music-track')).not.toBe(previousTrack);
+  const beforeNext = await host.getAttribute('data-music-track');
+  await dialog.getByRole('button', { name: '随机换一首曲目' }).click();
+  await expect.poll(() => host.getAttribute('data-music-track')).not.toBe(beforeNext);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await expect(host).not.toHaveAttribute('data-select-count', '1');
+});
+
+test('music playback rejection leaves a clear retry path and player markup is mounted once', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__qrcMusicRejectNext = true;
+    HTMLMediaElement.prototype.play = function () {
+      if (window.__qrcMusicRejectNext) {
+        window.__qrcMusicRejectNext = false;
+        return Promise.reject(new Error('browser blocked playback'));
+      }
+      this.dispatchEvent(new Event('playing'));
+      return Promise.resolve();
+    };
+  });
+  await page.goto('/test/fixtures/world-host.html');
+  const host = page.locator('#world-host');
+  await expect(host).toHaveAttribute('data-world-ready', 'true');
+  await page.getByRole('button', { name: /打开背景音乐列表/ }).click();
+  const dialog = page.getByRole('dialog', { name: '挑一段旅途配乐' });
+  await dialog.getByRole('button', { name: '播放背景音乐' }).click();
+  await expect(host).toHaveAttribute('data-music-state', 'blocked');
+  await expect(dialog.locator('.qrc-music-player__status')).toContainText('再点一次播放');
+  await dialog.getByRole('button', { name: '播放背景音乐' }).click();
+  await expect(host).toHaveAttribute('data-music-state', 'playing');
+
+  await page.evaluate(async () => {
+    const { mountWorld } = await import('/src/bootstrap/main.ts');
+    mountWorld(document.querySelector('#world-host'));
+  });
+  await expect(page.locator('[data-qrc-music-dialog]')).toHaveCount(1);
+});
+
+test('music dialog fits a narrow screen without allowing clicks through to the world', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/test/fixtures/world-host.html');
+  const host = page.locator('#world-host');
+  await expect(host).toHaveAttribute('data-world-ready', 'true');
+  await page.getByRole('button', { name: /打开背景音乐列表/ }).click();
+  const dialog = page.getByRole('dialog', { name: '挑一段旅途配乐' });
+  await expect(dialog).toBeVisible();
+  const bounds = await dialog.boundingBox();
+  if (!bounds) throw new Error('Music dialog has no layout box.');
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await dialog.getByRole('button', { name: '关闭背景音乐列表' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(host).not.toHaveAttribute('data-select-count', '1');
+});
+
 test('keeps the stage inside narrow, tablet, desktop, and wide viewports', async ({ page }) => {
   await page.goto('/test/fixtures/world-host.html');
   await expect(page.locator('#world-host')).toHaveAttribute('data-world-ready', 'true');

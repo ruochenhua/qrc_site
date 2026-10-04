@@ -39,15 +39,22 @@ if (files.some((file) => file.endsWith('.map'))) {
 
 const rasterAssets = files.filter((file) => /^assets\/.*\.(png|webp)$/i.test(file));
 const mapAssets = files.filter((file) => /^assets\/.*\.json$/i.test(file));
+const audioAssets = files.filter((file) => /^assets\/.*\.mp3$/i.test(file));
 if (rasterAssets.length < 3 || mapAssets.length < 1) {
   throw new Error(`Expected three raster assets and one map JSON, found ${rasterAssets.length} images and ${mapAssets.length} JSON files.`);
 }
+if (audioAssets.length !== 3) {
+  throw new Error(`Expected exactly three bundled BGM MP3 files, found ${audioAssets.length}.`);
+}
 const entry = await readFile(entryPath, 'utf8');
-const expectedAssets = [...rasterAssets, ...mapAssets];
+const expectedAssets = [...rasterAssets, ...mapAssets, ...audioAssets];
 const missingAssetReferences = expectedAssets.filter((asset) => !entry.includes(`/assets/world/runtime/${asset}`));
 if (missingAssetReferences.length > 0) {
   throw new Error(`World entry does not reference expected runtime assets: ${missingAssetReferences.join(', ')}`);
 }
+const audioBytes = (await Promise.all(audioAssets.map(async (asset) => (await stat(path.join(runtimeDir, asset))).size)))
+  .reduce((total, size) => total + size, 0);
+if (audioBytes > 4 * 1024 * 1024) throw new Error(`Bundled background music exceeds 4 MiB: ${audioBytes} bytes.`);
 const jsGzipBytes = gzipSync(await readFile(entryPath)).byteLength;
 const rasterBytes = (await Promise.all(rasterAssets.map(async (asset) => (await stat(path.join(runtimeDir, asset))).size)))
   .reduce((total, size) => total + size, 0);
@@ -72,4 +79,4 @@ if (!notices.includes('Phaser 4.2.0 (MIT)') || !notices.includes('Permission is 
   throw new Error('Third-party notice does not contain the expected Phaser version and license text.');
 }
 
-console.log(`Verified ${files.length} runtime files: ${rasterAssets.length} raster assets (${rasterBytes} bytes), ${mapAssets.length} map JSON, a deferred firework chunk, and a ${Math.round(jsGzipBytes / 1024)} KiB gzip entry.`);
+console.log(`Verified ${files.length} runtime files: ${rasterAssets.length} raster assets (${rasterBytes} bytes), ${audioAssets.length} local BGM assets (${audioBytes} bytes), ${mapAssets.length} map JSON, a deferred firework chunk, and a ${Math.round(jsGzipBytes / 1024)} KiB gzip entry.`);

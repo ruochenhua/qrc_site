@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readdir } from 'node:fs/promises';
 
 test('integrates the live pixel town with the accessible portfolio homepage', async ({ page }) => {
   const externalRequests = [];
@@ -42,6 +43,49 @@ test('integrates the live pixel town with the accessible portfolio homepage', as
   }).toEqual([1280, 720]);
   await expect(page.getByRole('link', { name: /CyberTravel/ })).toHaveCount(0);
   expect(externalRequests).toEqual([]);
+});
+
+test('starts the randomly selected BGM from the first-visit exploration gesture', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      this.dispatchEvent(new Event('playing'));
+      return Promise.resolve();
+    };
+  });
+  await page.goto('/');
+  const host = page.locator('#world-host');
+  await host.evaluate((element) => {
+    element.addEventListener('qrc-world:select', () => { element.dataset.unexpectedMusicClickThrough = 'true'; });
+  });
+  await expect(host).toHaveAttribute('data-world-ready', 'true');
+  await expect(host).toHaveAttribute('data-music-mode', 'shuffle');
+  await expect(host).toHaveAttribute('data-music-state', 'paused');
+  const guide = page.getByRole('dialog', { name: /欢迎来到黄昏公会/ });
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button', { name: '明白了，开始探索' }).click();
+  await expect(guide).toBeHidden();
+  await expect(host).toHaveAttribute('data-music-state', 'playing');
+
+  const launcher = page.getByRole('button', { name: /打开背景音乐列表/ });
+  await launcher.click();
+  await expect(host).not.toHaveAttribute('data-unexpected-music-click-through', 'true');
+  const player = page.getByRole('dialog', { name: '挑一段旅途配乐' });
+  await expect(player.locator('.qrc-music-player__track')).toHaveCount(3);
+  await player.getByRole('button', { name: '关闭背景音乐列表' }).click();
+  await expect(launcher).toBeFocused();
+});
+
+test('serves all three bundled music tracks as playable audio resources', async ({ request }) => {
+  const assetsDirectory = new URL('../../../assets/world/runtime/assets/', import.meta.url);
+  const mp3Files = (await readdir(assetsDirectory)).filter((file) => file.endsWith('.mp3')).sort();
+  expect(mp3Files).toHaveLength(3);
+
+  for (const file of mp3Files) {
+    const response = await request.get(`/assets/world/runtime/assets/${file}`);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('audio/mpeg');
+    expect((await response.body()).byteLength).toBeGreaterThan(300_000);
+  }
 });
 
 test('keeps the project shelf usable when the world runtime is unavailable', async ({ page }) => {

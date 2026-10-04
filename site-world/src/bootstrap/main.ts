@@ -4,10 +4,12 @@ import { WorldScene } from '../scenes/WorldScene';
 import { normalizeWorldOptions, type WorldOptions } from './world-options';
 import { attachProjectDialog } from '../ui/project-dialog';
 import { attachProjectHovercard } from '../ui/project-hovercard';
+import { attachMusicPlayer } from '../ui/music-player';
 
 const mountedGames = new WeakMap<HTMLElement, Phaser.Game>();
 const mountedProjectDialogs = new WeakMap<HTMLElement, () => void>();
 const mountedProjectHovercards = new WeakMap<HTMLElement, () => void>();
+const mountedMusicPlayers = new WeakMap<HTMLElement, () => void>();
 
 export function mountWorld(host: HTMLElement, options: WorldOptions = {}): Phaser.Game {
   const existing = mountedGames.get(host);
@@ -19,6 +21,7 @@ export function mountWorld(host: HTMLElement, options: WorldOptions = {}): Phase
   if (viewport.fitMapToViewport) host.dataset.worldFitMap = 'true';
   const detachProjectDialog = attachProjectDialog(host);
   const detachProjectHovercard = attachProjectHovercard(host);
+  const detachMusicPlayer = attachMusicPlayer(host);
   try {
     const game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -50,10 +53,12 @@ export function mountWorld(host: HTMLElement, options: WorldOptions = {}): Phase
     mountedGames.set(host, game);
     mountedProjectDialogs.set(host, detachProjectDialog);
     mountedProjectHovercards.set(host, detachProjectHovercard);
+    mountedMusicPlayers.set(host, detachMusicPlayer);
     return game;
   } catch (error) {
     detachProjectDialog();
     detachProjectHovercard();
+    detachMusicPlayer();
     delete host.dataset.worldFitMap;
     host.classList.remove('qrc-world-host');
     throw error;
@@ -64,8 +69,10 @@ export function unmountWorld(host: HTMLElement): void {
   const game = mountedGames.get(host);
   mountedProjectDialogs.get(host)?.();
   mountedProjectHovercards.get(host)?.();
+  mountedMusicPlayers.get(host)?.();
   mountedProjectDialogs.delete(host);
   mountedProjectHovercards.delete(host);
+  mountedMusicPlayers.delete(host);
   if (!game) return;
 
   game.destroy(true);
