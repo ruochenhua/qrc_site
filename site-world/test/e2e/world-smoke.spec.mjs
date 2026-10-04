@@ -224,6 +224,8 @@ test('background music player supports fixed tracks, shuffle, volume, mute, and 
   await currentTrack.click();
   await expect(host).toHaveAttribute('data-music-mode', 'fixed');
   await expect(host).toHaveAttribute('data-music-track', chosenTrackId);
+  await dialog.getByRole('button', { name: '暂停背景音乐' }).click();
+  await expect(host).toHaveAttribute('data-music-state', 'paused');
   await dialog.getByRole('button', { name: '播放背景音乐' }).click();
   await expect(host).toHaveAttribute('data-music-state', 'playing');
 
@@ -247,6 +249,12 @@ test('background music player supports fixed tracks, shuffle, volume, mute, and 
   await expect(dialog).toBeHidden();
   await expect(launcher).toBeFocused();
   await expect(host).not.toHaveAttribute('data-select-count', '1');
+
+  const xBeforeMovingFromLauncher = Number(await host.getAttribute('data-player-x'));
+  await page.keyboard.down('d');
+  await page.waitForTimeout(180);
+  await page.keyboard.up('d');
+  expect(Number(await host.getAttribute('data-player-x'))).toBeGreaterThan(xBeforeMovingFromLauncher);
 });
 
 test('music playback rejection leaves a clear retry path and player markup is mounted once', async ({ page }) => {
@@ -264,10 +272,9 @@ test('music playback rejection leaves a clear retry path and player markup is mo
   await page.goto('/test/fixtures/world-host.html');
   const host = page.locator('#world-host');
   await expect(host).toHaveAttribute('data-world-ready', 'true');
+  await expect(host).toHaveAttribute('data-music-state', 'blocked');
   await page.getByRole('button', { name: /打开背景音乐列表/ }).click();
   const dialog = page.getByRole('dialog', { name: '挑一段旅途配乐' });
-  await dialog.getByRole('button', { name: '播放背景音乐' }).click();
-  await expect(host).toHaveAttribute('data-music-state', 'blocked');
   await expect(dialog.locator('.qrc-music-player__status')).toContainText('再点一次播放');
   await dialog.getByRole('button', { name: '播放背景音乐' }).click();
   await expect(host).toHaveAttribute('data-music-state', 'playing');

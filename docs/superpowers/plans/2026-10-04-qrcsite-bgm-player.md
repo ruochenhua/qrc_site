@@ -1,7 +1,7 @@
 # QRC Site BGM Player Execution Plan
 
-**Status:** User-approved for production release
-**Branch:** `codex/qrcsite-bgm`
+**Status:** User-authorized production push
+**Branch:** `codex/qrcsite-wasd-focus`
 **Scope:** Full-screen RPG homepage BGM player. The Bard NPC remains a later integration.
 
 ## Product decisions
@@ -9,7 +9,7 @@
 - Keep the accepted dusk-town and adventurer-guild themes.
 - Add one soft piano-led theme, so the first playlist has three tracks.
 - Use recorded instrument samples where practical. Render complete, compressed music files offline; do not ship instrument banks or synthesize music in the browser.
-- Choose a random track on entry when shuffle is enabled. Start audible playback from a clear user action so browser autoplay blocking does not leave the player in a misleading state.
+- Choose a random track on entry when shuffle is enabled and attempt audible playback as the world mounts. If the browser blocks it, retry from a later user gesture outside the music controls and keep the player’s manual retry available.
 - Manual track selection switches to fixed-track mode. Shuffle can be enabled again at any time.
 - Persist volume, mute, playback mode, and the fixed track choice when browser storage is available.
 - Keep the player in HTML outside the Phaser canvas. A later Bard interaction will call the same music-player API.
@@ -49,24 +49,24 @@
 
 - [x] Add a compact music button to the homepage HUD with clear playing/paused/muted state.
 - [x] Add a playlist panel with current track, play/pause, mute, volume, fixed-track selection, and shuffle controls.
-- [x] Randomly select the entry track in shuffle mode. Start audio from the existing “开始探索” action when appropriate, or from the player’s play control. If playback is blocked, leave the chosen track visible and show a clear play action.
+- [x] Randomly select the entry track in shuffle mode and attempt playback as the world mounts. If blocked, retry on a later user gesture outside the music controls; keep the selected track and a manual play action visible.
 - [x] Keep keyboard focus in the panel while open; restore focus on close; prevent player controls from moving or interacting with the world underneath.
 - [x] Fit the HUD and panel on narrow mobile viewports without covering important scene controls.
 
-**Browser/E2E tests:** first-entry and returning-user flows; start from a user gesture; manual selection; shuffle and no-repeat behavior; mute and volume; play rejection and recovery; Escape and focus restoration; mobile viewport; closing the panel does not fire a scene/project interaction.
+**Browser/E2E tests:** first-entry autoplay attempt and returning-user flows; first-gesture retry when autoplay is blocked; manual selection; shuffle and no-repeat behavior; mute and volume; play rejection and recovery; Escape and focus restoration; mobile viewport; closing the panel does not fire a scene/project interaction.
 
 ### Phase 4 — Build, manual review, and release gate
 
 - [x] Run `npm run typecheck`.
 - [x] Run `npm run test:unit` (25 passing).
-- [x] Run `npm run test:e2e` (14 passing).
+- [x] Run `npm run test:e2e` after the default-autoplay and WASD focus changes (14 passing).
 - [x] Run `npm run build` and `npm run verify:dist` (11 runtime files, three MP3 assets at 2.61 MiB total).
 - [x] Run `npm run test:e2e:production` against the built root site (9 passing).
 - [ ] Manually verify every track's loop transitions on desktop and mobile.
 - [x] Show the local result for user review before any production push.
 - [x] User reviewed the result and approved the production push.
 
-**Release acceptance:** no missing or external runtime audio requests, no duplicate players, no startup audio surprise, graceful autoplay failure, clean loop transitions, correct preference restore, and all project/world controls remain usable. A push to `main` is a production action because Baota syncs that branch.
+**Release acceptance:** no missing or external runtime audio requests, no duplicate players, default playback is attempted on entry at the saved volume/mute settings, a later user gesture retries browser-blocked autoplay, clean loop transitions, correct preference restore, and all project/world controls remain usable. A push to `main` is a production action because Baota syncs that branch; the current user explicitly authorized this push.
 
 ### Later — Bard NPC integration
 

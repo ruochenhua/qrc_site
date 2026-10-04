@@ -202,9 +202,15 @@ export class WorldScene extends Phaser.Scene {
       this.dispatch('close', {});
     }
 
-    const inputAllowed = !this.isEditingDomField();
-    const horizontal = inputAllowed ? Number(controls.right.isDown) - Number(controls.left.isDown) : 0;
-    const vertical = inputAllowed ? Number(controls.down.isDown) - Number(controls.up.isDown) : 0;
+    const domControlFocused = this.isEditingDomField();
+    // Closing the music dialog restores focus to its launcher. Keep WASD usable
+    // from that non-modal HUD button, while modals and other controls stay isolated.
+    const musicLauncherFocused = !document.querySelector('.qrc-world-dialog[open]')
+      && document.activeElement instanceof HTMLElement
+      && document.activeElement.matches('.qrc-music-player__launcher');
+    const movementAllowed = !domControlFocused || musicLauncherFocused;
+    const horizontal = movementAllowed ? Number(controls.right.isDown) - Number(controls.left.isDown) : 0;
+    const vertical = movementAllowed ? Number(controls.down.isDown) - Number(controls.up.isDown) : 0;
     const vector = normalizeMoveVector(horizontal, vertical);
     const moving = vector.x !== 0 || vector.y !== 0;
 
@@ -228,7 +234,7 @@ export class WorldScene extends Phaser.Scene {
       this.dispatch('nearby', this.nearbyId ? { id: nearby?.id, label: nearby?.label } : { id: null });
     }
 
-    const activate = inputAllowed && (
+    const activate = !domControlFocused && (
       (this.interactKey ? Phaser.Input.Keyboard.JustDown(this.interactKey) : false)
       || (this.confirmKey ? Phaser.Input.Keyboard.JustDown(this.confirmKey) : false)
     );

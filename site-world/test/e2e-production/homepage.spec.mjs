@@ -45,7 +45,7 @@ test('integrates the live pixel town with the accessible portfolio homepage', as
   expect(externalRequests).toEqual([]);
 });
 
-test('starts the randomly selected BGM from the first-visit exploration gesture', async ({ page }) => {
+test('attempts the randomly selected BGM on entry and retains the first-visit gesture path', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
       this.dispatchEvent(new Event('playing'));
@@ -59,7 +59,7 @@ test('starts the randomly selected BGM from the first-visit exploration gesture'
   });
   await expect(host).toHaveAttribute('data-world-ready', 'true');
   await expect(host).toHaveAttribute('data-music-mode', 'shuffle');
-  await expect(host).toHaveAttribute('data-music-state', 'paused');
+  await expect(host).toHaveAttribute('data-music-state', 'playing');
   const guide = page.getByRole('dialog', { name: /欢迎来到黄昏公会/ });
   await expect(guide).toBeVisible();
   await guide.getByRole('button', { name: '明白了，开始探索' }).click();

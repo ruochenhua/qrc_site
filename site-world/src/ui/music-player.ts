@@ -157,7 +157,24 @@ export function attachMusicPlayer(host: HTMLElement): () => void {
     if (focusTarget?.isConnected) requestAnimationFrame(() => focusTarget.isConnected && focusTarget.focus());
     returnFocus = null;
   };
-  const onIntroStart = () => { void controller.play(); };
+  const removeAutoplayGestureRetry = () => {
+    document.removeEventListener('pointerdown', onFirstUserGesture, true);
+    document.removeEventListener('keydown', onFirstUserGesture, true);
+  };
+  let gestureRetryPending = false;
+  const onFirstUserGesture = (event: Event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('.qrc-music-player, .qrc-music-dialog')) return;
+    if (controller.snapshot.state === 'playing' || controller.snapshot.state === 'error' || gestureRetryPending) return;
+    gestureRetryPending = true;
+    void controller.play().then(() => {
+      gestureRetryPending = false;
+      if (controller.snapshot.state === 'playing') removeAutoplayGestureRetry();
+    });
+  };
+  const onIntroStart = () => {
+    if (controller.snapshot.state !== 'playing' && controller.snapshot.state !== 'loading') void controller.play();
+  };
   // Phaser also observes window-level mouse input. Open on pointerdown so its
   // following mousedown sees the modal shield before it can activate a hotspot.
   launcher.addEventListener('pointerdown', onLauncherPointerDown);
@@ -166,6 +183,8 @@ export function attachMusicPlayer(host: HTMLElement): () => void {
   dialog.addEventListener('click', onBackdrop);
   dialog.addEventListener('close', onDialogClose);
   document.querySelector('#world-intro-start')?.addEventListener('click', onIntroStart);
+  document.addEventListener('pointerdown', onFirstUserGesture, true);
+  document.addEventListener('keydown', onFirstUserGesture, true);
   play.addEventListener('click', () => { void controller.togglePlayback(); });
   next.addEventListener('click', () => { void controller.playRandomNext(); });
   shuffle.addEventListener('click', () => { void controller.setShuffle(controller.snapshot.mode !== 'shuffle'); });
@@ -174,18 +193,28 @@ export function attachMusicPlayer(host: HTMLElement): () => void {
   for (const [trackId, item] of trackButtons) item.addEventListener('click', () => { void controller.selectTrack(trackId); });
 
   const unsubscribe = controller.subscribe((snapshot: MusicSnapshot) => {
+    if (snapshot.state === 'playing' || snapshot.state === 'error') removeAutoplayGestureRetry();
     host.dataset.musicState = snapshot.state;
     host.dataset.musicTrack = snapshot.trackId;
     host.dataset.musicMode = snapshot.mode;
     host.dataset.musicMuted = String(snapshot.muted);
-    const playbackLabel = snapshot.state === 'playing' ? '正在播放' : '已暂停';
+    const playbackLabel = snapshot.state === 'playing'
+      ? '正在播放'
+      : snapshot.state === 'loading'
+        ? '正在载入'
+        : snapshot.state === 'blocked'
+          ? '点按开启'
+          : snapshot.state === 'error'
+            ? '音乐载入失败'
+            : '已暂停';
     launcherState.textContent = ` · ${snapshot.track.title} · ${playbackLabel}`;
     launcher.dataset.playing = String(snapshot.state === 'playing');
     launcher.setAttribute('aria-label', `打开背景音乐列表，当前${playbackLabel}：${snapshot.track.title}${snapshot.muted ? '，已静音' : ''}`);
     currentName.textContent = snapshot.track.title;
     currentMood.textContent = snapshot.track.mood;
-    play.textContent = snapshot.state === 'playing' ? 'Ⅱ 暂停' : '▶ 播放';
-    play.setAttribute('aria-label', snapshot.state === 'playing' ? '暂停背景音乐' : '播放背景音乐');
+    const playbackInProgress = snapshot.state === 'playing' || snapshot.state === 'loading';
+    play.textContent = snapshot.state === 'loading' ? '… 载入中' : playbackInProgress ? 'Ⅱ 暂停' : '▶ 播放';
+    play.setAttribute('aria-label', playbackInProgress ? '暂停背景音乐' : '播放背景音乐');
     mute.textContent = snapshot.muted ? '取消静音' : '静音';
     mute.setAttribute('aria-pressed', String(snapshot.muted));
     shuffle.textContent = snapshot.mode === 'shuffle' ? '随机播放中' : '开启随机';
@@ -206,6 +235,7 @@ export function attachMusicPlayer(host: HTMLElement): () => void {
   detach = () => {
     if (mountedPlayers.get(host)?.detach === detach) mountedPlayers.delete(host);
     unsubscribe();
+    removeAutoplayGestureRetry();
     controller.destroy();
     launcher.removeEventListener('pointerdown', onLauncherPointerDown);
     launcher.removeEventListener('click', onLauncherClick);
@@ -222,5 +252,6 @@ export function attachMusicPlayer(host: HTMLElement): () => void {
     delete host.dataset.musicMuted;
   };
   mountedPlayers.set(host, { controller, open, detach });
+  void controller.play();
   return detach;
 }
