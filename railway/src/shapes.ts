@@ -17,6 +17,19 @@ const surface = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide
 export class Shapes {
   private positions: number[] = [];
   private colours: number[] = [];
+  private flexible: number[] = [];
+  private lamps: number[] = [];
+  // Give windows and lamps their own emission mask without splitting a mesh.
+  illuminate(draw: () => void) {
+    const first = this.positions.length / 3;
+    draw();
+    for (let i = first; i < this.positions.length / 3; i++) this.lamps.push(i);
+  }
+  // Mark the tips of grass and wheat only. Unmarked roots stay on the soil.
+  bendLast(count: number) {
+    const end = this.positions.length / 3;
+    for (let i = end - count; i < end; i++) this.flexible.push(i);
+  }
   private indices: number[] = [];
 
   private add(
@@ -167,6 +180,16 @@ export class Shapes {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.colours, 3));
+    if (this.flexible.length) {
+      const mask = new Uint8Array(this.positions.length / 3);
+      for (const i of this.flexible) mask[i] = 1;
+      g.setAttribute('bend', new T.BufferAttribute(mask, 1));
+    }
+    if (this.lamps.length) {
+      const lamps = new Uint8Array(this.positions.length / 3);
+      for (const i of this.lamps) lamps[i] = 1;
+      g.setAttribute('lamp', new T.BufferAttribute(lamps, 1));
+    }
     g.setIndex(this.indices);
     return new T.Mesh(g, surface);
   }

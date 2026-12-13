@@ -2,6 +2,7 @@ import { themes } from './music';
 import { createScene } from './scene';
 import { regions } from './route';
 import { RailwayAudio } from './audio';
+import type { Light, Weather } from './weather';
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -15,12 +16,71 @@ const journal = $<HTMLDialogElement>('#journal');
 const speeds = [1, 1.5, 2, 0.5];
 let speed = 1,
   view = 0,
+  rightWindow = false,
   muted = true,
   musicOn = false,
   running = true,
   metres = 0,
+  elapsed = 0,
   region = 0;
 let audio: RailwayAudio | undefined, ride: ReturnType<typeof createScene> | undefined;
+const preferencesKey = 'qrc.railway.settings.v1';
+const skyChoices = document.querySelectorAll<HTMLInputElement>('.sky-choice input');
+function skySettings() {
+  return {
+    light: $<HTMLInputElement>('input[name="light"]:checked').value as Light,
+    weather: $<HTMLInputElement>('input[name="weather"]:checked').value as Weather,
+  };
+}
+function applySky() {
+  const { light, weather } = skySettings();
+  ride?.setWeather(light, weather);
+}
+skyChoices.forEach((choice) => {
+  choice.onchange = () => {
+    applySky();
+    remember();
+  };
+});
+// Storage may be disabled. Keep playback opt-in on every page load.
+function remember() {
+  try {
+    localStorage.setItem(
+      preferencesKey,
+      JSON.stringify({
+        speed,
+        view,
+        rightWindow,
+        ...skySettings(),
+        hide: hide.checked,
+        volume: volume.valueAsNumber,
+        music: musicVolume.valueAsNumber,
+      }),
+    );
+  } catch {
+    /* Session-only settings. */
+  }
+}
+function restore() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(preferencesKey) ?? '{}');
+    if (speeds.includes(prefs.speed)) speed = prefs.speed;
+    if (Number.isFinite(prefs.volume)) volume.valueAsNumber = prefs.volume;
+    if (Number.isFinite(prefs.music)) musicVolume.valueAsNumber = prefs.music;
+    hide.checked = prefs.hide === true;
+    rightWindow = prefs.rightWindow === true;
+    for (const choice of skyChoices) {
+      if (prefs[choice.name] === choice.value) choice.checked = true;
+    }
+    if (Number.isInteger(prefs.view) && cameras[prefs.view]) choose(prefs.view);
+    $('#speed').textContent = speed + '×';
+  } catch {
+    /* Use defaults for unreadable preferences. */
+  }
+}
+hide.onchange = remember;
+volume.onchange = remember;
+musicVolume.onchange = remember;
 function icon(id: string, name: string, label: string) {
   $(id)
     .querySelector('use')!
@@ -52,6 +112,7 @@ $('#music').onclick = () => {
   musicOn = !musicOn;
   if (musicOn && musicVolume.value === '0') musicVolume.value = '48';
   syncVolume();
+  remember();
 };
 musicVolume.oninput = () => {
   musicOn = musicVolume.value !== '0';
@@ -61,6 +122,7 @@ $('#sound').onclick = () => {
   muted = !muted;
   if (!muted && volume.value === '0') volume.value = '26';
   syncVolume();
+  remember();
 };
 volume.oninput = () => {
   muted = volume.value === '0';
@@ -74,6 +136,7 @@ $('#play').onclick = () => {
 $('#speed').onclick = () => {
   speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
   $('#speed').textContent = speed + '×';
+  remember();
 };
 function toggleViews(open: boolean) {
   views.hidden = !open;
@@ -83,16 +146,28 @@ $('#camera').onclick = () => toggleViews(views.hidden);
 document.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('nav')) toggleViews(false);
 });
+function syncWindow() {
+  $('#swap').textContent = rightWindow ? '← 看左窗' : '看右窗 →';
+}
+$('#swap').onclick = () => {
+  rightWindow = !rightWindow;
+  ride?.reset();
+  syncWindow();
+  remember();
+};
 function choose(i: number) {
   view = i;
+  syncWindow();
   ride?.reset();
   cameras.forEach((btn, j) => btn.setAttribute('aria-pressed', String(i === j)));
   $('#camera span').textContent = cameras[i].textContent;
   $('#window').hidden = view !== 2;
   toggleViews(false);
+  remember();
 }
 cameras.forEach((button, i) => (button.onclick = () => choose(i)));
 $('.reset').onclick = () => {
+  rightWindow = false;
   choose(0);
   $<HTMLDialogElement>('#settings').close();
 };
@@ -131,6 +206,7 @@ function announceRegion(index: number) {
   announced = index;
 }
 let lastStamp = '';
+let lastStop = -1;
 function updateJournal() {
   const stamp = region + '-' + (metres / 1000).toFixed(2);
   if (lastStamp === stamp) return;
@@ -166,7 +242,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyB') $('#music').click();
   if (e.code === 'KeyM') $('#sound').click();
-  if (e.code === 'KeyC') choose((view + 1) % 4);
+  if (e.code === 'KeyC') choose((view + 1) % cameras.length);
 });
 let last = performance.now();
 document.addEventListener('visibilitychange', () => {
@@ -178,12 +254,20 @@ function frame(now: number) {
   const dt = Math.max(0, Math.min(0.12, (now - last) / 1000));
   last = now;
   if (!document.hidden && running) {
+    elapsed += dt;
     metres += dt * speed * 10;
-    if (!muted) audio?.step(metres, speed);
   }
   ride.trackFrame(running && !document.hidden ? dt : 0);
-  region = ride.render(metres, view);
+  region = ride.render(metres, view, elapsed, rightWindow);
+  if (running && !document.hidden && !muted) audio?.step(metres, speed, ride.effects);
   if (announced !== region) announceRegion(region);
+  const { station, stationName } = ride.events(metres);
+  if (metres >= station && station !== lastStop) {
+    lastStop = station;
+    $('#station').textContent = stationName;
+    $('#mileage').textContent = (station / 1000).toFixed(2) + ' km';
+    $('#postmark').hidden = false;
+  }
   if (journal.open) updateJournal();
   if (
     hide.checked &&
@@ -203,10 +287,12 @@ function fallback() {
 }
 canvas.addEventListener('webglcontextlost', fallback);
 try {
+  restore();
   ride = createScene(canvas, () => {
     updateJournal();
     journal.showModal();
   });
+  applySky();
   requestAnimationFrame(frame);
 } catch (error) {
   console.error(error);

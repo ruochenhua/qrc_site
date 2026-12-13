@@ -1,8 +1,7 @@
 import * as T from 'three';
 import { Shapes, pi } from './shapes';
 
-const jade = '#11524b',
-  dark = '#102f35',
+const dark = '#102f35',
   gold = '#f3bb58',
   brass = '#b27634',
   iron = '#29313b',
@@ -100,13 +99,15 @@ function windowFrame(m: Shapes, s: number, z: number) {
   m.box(dark, s * 1.34, 2.77, z, 0.068, 1.34, 0.975);
   arch(gold, 1.382, 0.45, 2.14);
   arch('#784131', 1.396, 0.404, 2.185);
-  arch('#739ca6', 1.408, 0.358, 2.23);
-  m.patch(
-    [s * 1.42, 2.23, z - 0.355],
-    [s * 1.42, 2.23, z + 0.355],
-    [s * 1.42, 2.96, z + 0.355],
-    [s * 1.42, 2.96, z - 0.355],
-    ['#d18844', '#d18844', '#ffe5a1', '#ffe5a1'],
+  m.illuminate(() => arch('#739ca6', 1.408, 0.358, 2.23));
+  m.illuminate(() =>
+    m.patch(
+      [s * 1.42, 2.23, z - 0.355],
+      [s * 1.42, 2.23, z + 0.355],
+      [s * 1.42, 2.96, z + 0.355],
+      [s * 1.42, 2.96, z - 0.355],
+      ['#d18844', '#d18844', '#ffe5a1', '#ffe5a1'],
+    ),
   );
   m.box(brass, s * 1.435, 2.978, z, 0.042, 0.048, 0.746);
   m.box('#895128', s * 1.44, 2.14, z, 0.135, 0.065, 0.956);
@@ -120,7 +121,7 @@ function windowFrame(m: Shapes, s: number, z: number) {
   m.box(gold, s * 1.37, 1.72, z, 0.03, 0.11, 0.11, pi / 4);
 }
 
-function carriage() {
+function carriage(jade: string) {
   const m = new Shapes();
   chassis(m, 8);
   m.box(jade, 0, 2.38, 0, 2.67, 2.45, 7.91);
@@ -130,8 +131,8 @@ function carriage() {
     for (const x of [-1.29, -0.55, 0.55, 1.29]) m.box(brass, x, 2.37, s * 3.97, 0.048, 2.35, 0.055);
     m.box(dark, 0, 2.32, s * 3.99, 1, 2.3, 0.065);
     m.box(brass, 0, 2.77, s * 4.04, 0.83, 1.23, 0.06);
-    m.box(cream, 0, 2.77, s * 4.08, 0.72, 1.12, 0.03);
-    m.box('#e69d54', 0, 2.56, s * 4.1, 0.7, 0.65, 0.02);
+    m.illuminate(() => m.box(cream, 0, 2.77, s * 4.08, 0.72, 1.12, 0.03));
+    m.illuminate(() => m.box('#e69d54', 0, 2.56, s * 4.1, 0.7, 0.65, 0.02));
     m.box(brass, 0, 2.78, s * 4.12, 0.045, 1.13, 0.035);
     m.box(brass, 0, 2.92, s * 4.12, 0.75, 0.04, 0.035);
     for (const a of [-1, 1]) {
@@ -148,7 +149,7 @@ function carriage() {
       m.tube(iron, a * 0.94, 1.64, s * 4.04, 0.206, 0.22, 'z');
       m.tube(gold, a * 0.94, 1.64, s * 4.16, 0.173, 0.05, 'z');
       m.ball('#ff3821', a * 0.94, 1.64, s * 4.2, 0.15, 0.15, 0.09);
-      m.ball('#fff6b2', a * 0.94, 1.675, s * 4.28, 0.064, 0.064, 0.02);
+      m.illuminate(() => m.ball('#fff6b2', a * 0.94, 1.675, s * 4.28, 0.064, 0.064, 0.02));
       m.beam(gold, [a * 0.63, 3.31, s * 4.02], [a * 1.22, 2.78, s * 4.02], 0.036);
       for (let i = 0; i < 3; i++)
         m.box(
@@ -174,7 +175,7 @@ function carriage() {
   coachRoof(m);
   return m.mesh();
 }
-function engine() {
+function engine(jade: string) {
   const m = new Shapes();
   chassis(m, 8);
   m.tube(dark, 0, 2.12, -0.95, 1.03, 5.56, 'z', 1, 32);
@@ -190,7 +191,7 @@ function engine() {
   }
   m.tube(iron, 0, 3.207, -3.854, 0.248, 0.416, 'z', 1, 24);
   m.tube(gold, 0, 3.207, -4.08, 0.218, 0.072, 'z', 1, 24);
-  m.ball('#fff7ce', 0, 3.207, -4.12, 0.179, 0.179, 0.058);
+  m.illuminate(() => m.ball('#fff7ce', 0, 3.207, -4.12, 0.179, 0.179, 0.058));
   m.tube(iron, 0, 3.58, -2.83, 0.31, 1.55, 'y', 1.38);
   for (const y of [3.27, 4.06, 4.29]) m.tube(brass, 0, y, -2.83, 0.49, 0.13);
   m.tube(black, 0, 4.42, -2.83, 0.53, 0.15);
@@ -216,11 +217,11 @@ function engine() {
   return m.mesh();
 }
 
-export function train() {
-  const coach = carriage();
+export function train(livery = '#11524b') {
+  const coach = carriage(livery);
   const small = wheels(0.47),
     large = wheels(0.79);
-  return [coach, coach.clone(), engine()].map((body, i) => {
+  return [coach, coach.clone(), engine(livery)].map((body, i) => {
     const group = new T.Group();
     group.add(body);
     const axles = (i === 2 ? [-2.95, -1.43, 0.28, 2.02] : [-3.08, -1.99, 1.99, 3.08]).map((z) => {

@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { Shapes, random, Point } from './shapes';
 import { town, tree, foundry, lighthouse, windmill } from './landmarks';
+import { circuit, itinerary, siding, tunnel } from './encounters';
+import { station, platform, nameplates } from './station';
+import { observatory, ruins } from './lake';
 import { casterLayer } from './sunlight';
 
 export const regions = [
@@ -10,7 +13,7 @@ export const regions = [
   ['镜湖长桥', 'MIRROR LAKE'],
 ];
 const step = 32,
-  span = 512;
+  span = circuit / 4;
 const smooth = T.MathUtils.smoothstep;
 const trees = [tree(0), tree(1), tree(2)],
   buildings = [town(false), town(true)];
@@ -20,6 +23,11 @@ const grain = ['#b47f2a', '#dba435', '#e9bb46', '#f7d466', '#ffde79'];
 const beacon = lighthouse(),
   mill = windmill(),
   works = foundry();
+const halls = [station(true), station(false)];
+nameplates(halls[0], '晴汐站');
+nameplates(halls[1], '风穗站');
+const dome = observatory(),
+  aqueduct = ruins();
 const wood = ['#714634', '#946447', '#875d45'];
 export class Route {
   constructor(
@@ -30,6 +38,47 @@ export class Route {
   private pieces = new Map<number, T.Group>();
   private bends = new Map<number, number>();
   readonly group = new T.Group();
+  readonly stacks: T.Vector3[] = [];
+  private plans = new Map<number, ReturnType<typeof itinerary>>();
+  events(s: number) {
+    const lap = Math.floor(s / circuit);
+    if (!this.plans.has(lap)) this.plans.set(lap, itinerary(this.seed, lap));
+    return this.plans.get(lap)!;
+  }
+  // Smoothly retreat before a landmark reaches the camera boom. All samples
+  // use the same floating origin as the track, even on the first frame.
+  clearance(s: number, origin: T.Vector3, desired: T.Vector3) {
+    const dx = desired.x - origin.x,
+      dz = desired.z - origin.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 1) return 1;
+    let limit = length;
+    for (const block of this.pieces.values()) {
+      if (Math.abs(block.position.z) > 95) continue;
+      for (const [x, z, radius] of block.userData.obstacles) {
+        const u = x - origin.x,
+          v = block.position.z + z - origin.z;
+        const along = (u * dx + v * dz) / length;
+        const lateral = Math.abs(u * dz - v * dx) / length;
+        if (along < 0 || along > length + radius + 5 || lateral > radius + 6) continue;
+        const safe = Math.max(4.8, along - radius - 1);
+        limit = Math.min(limit, T.MathUtils.lerp(safe, length, smooth(lateral, radius, radius + 6)));
+      }
+    }
+    // Low pipework, overhead mains and sheer canyon walls.
+    for (let i = 1; i <= length; i++) {
+      const t = i / length,
+        k = s - origin.z - dz * t;
+      const offset = origin.x + dx * t - this.x(k);
+      const valley = smooth(k % circuit, 370, 416) * (1 - smooth(k % circuit, 932, 975));
+      const edge = T.MathUtils.lerp(80, offset > 0 ? 7.3 : 22, valley);
+      if (Math.abs(offset) > edge) {
+        limit = Math.min(limit, i - 0.7);
+        break;
+      }
+    }
+    return limit / length;
+  }
   // Adjacent spans share samples at their boundaries, including when revisited.
   private bend(i: number) {
     if (!this.bends.has(i)) {
@@ -90,9 +139,15 @@ export class Route {
       base * (0.68 + 0.7 * Math.sin(s * 0.059 + x * 0.13)) +
       smooth(a, 30, 53) * (22 + 6 * Math.sin(s * 0.047 + x * 0.33) + hill);
     const meadow =
-      base * (0.8 + 1.1 * Math.sin(x * 0.12 + s * 0.045) + 1.15 * Math.cos(s * 0.046)) +
+      (x < 0 ? smooth(a, 9, 26) : base) *
+        (0.8 + 1.1 * Math.sin(x * 0.12 + s * 0.045) + 1.15 * Math.cos(s * 0.046)) +
       smooth(a, 28, 78) * (hill + 4);
-    return -0.29 + this.blend(s, [coast, canyon, meadow, -16]) - 7 * smooth(a, 68, 116);
+    let height = this.blend(s, [coast, canyon, meadow, -16]);
+    if (x > 0 && x < 32) {
+      const distance = Math.abs(this.events(s).station - s);
+      height *= Math.max(smooth(distance, 32, 52), smooth(x, 19, 32));
+    }
+    return -0.29 + height - 7 * smooth(a, 68, 116);
   }
   cameraFloor(x: number, s: number) {
     return this.height(x - this.x(s), s) + 1.4;
@@ -102,6 +157,16 @@ export class Route {
       group = new T.Group(),
       land = new Shapes();
     const rng = random(this.seed ^ Math.imul(index, 0x45d9f3b));
+    const plan = this.events(start);
+    const { entrance, exit } = plan;
+    const stop = plan.station;
+    const byStation = start === stop || start === stop - step;
+    const bore = plan.tunnelOpen && start >= entrance && start < exit;
+    const cycle = T.MathUtils.euclideanModulo(index, 64);
+    const double = plan.crossing && cycle >= 30 && cycle < 44;
+    const obstacles: number[][] = [];
+    const stacks: T.Vector3[] = [];
+    group.userData = { obstacles, stacks };
     const pick = (v: string[]) => v[Math.floor(rng() * v.length)];
     const p = (offset: number, s: number, y = 0): Point => [this.x(s) + offset, y, start - s];
     const ground = (x: number, s: number): Point => p(x, s, this.height(x, s));
@@ -173,11 +238,15 @@ export class Route {
         land.box(pick(wood), ...p(0, k, -0.137), 2.81, 0.122, 0.241, 0, this.yaw(k));
       }
     }
-    for (let i = 0; i < 930; i++) {
+    if (byStation) platform(land, p, start, stop);
+    if (double) siding(land, p, start);
+    if (bore) tunnel(land, p, start, entrance, exit);
+    for (let i = 0; i < 930 && !bore; i++) {
       const x = (rng() > 0.5 ? 1 : -1) * (1.94 + rng() ** 2 * 12),
         s = start + rng() * step;
       const [xx, y, z] = ground(x, s);
-      if (y < -4 || this.height(4, s) < -2) continue;
+      if ((byStation && x > 0) || (double && x < 0 && x > -8.4) || y < -4 || this.height(4, s) < -2)
+        continue;
       const area = this.region(s);
       if (area === 1 && rng() < 0.85) continue;
       const h = area === 2 ? 0.46 + rng() * 0.57 : 0.12 + rng() * 0.46;
@@ -194,10 +263,12 @@ export class Route {
           [xx + 0.085, y - 0.08, z + j * 0.08],
           [xx + j * 0.23 + 0.06, y + h * (1 - 0.25 * Math.abs(j)), z],
         );
+        land.bendLast(1);
       }
       if (area === 2) {
         // Crossed seed heads keep their silhouette when seen from a side window.
         land.tri(c, [xx, y - 0.06, z - 0.07], [xx, y - 0.06, z + 0.07], [xx + 0.06, y + h, z]);
+        land.bendLast(1);
         land.quad(
           '#fff0ae',
           [xx + 0.06, y + h - 0.12, z - 0.046],
@@ -205,6 +276,7 @@ export class Route {
           [xx + 0.06, y + h + 0.21, z + 0.048],
           [xx + 0.06, y + h - 0.05, z + 0.048],
         );
+        land.bendLast(6);
       }
       if (rng() < 0.23) {
         const col =
@@ -215,13 +287,15 @@ export class Route {
           const a = xx + rng() * 0.34,
             b = y + h + rng() * 0.22;
           land.quad(col, [a - 0.096, b, z], [a, b + 0.09, z], [a + 0.09, b, z], [a, b - 0.085, z]);
+          land.bendLast(6);
         }
       }
     }
     for (let i = 0; i < 29; i++) {
       const x = (rng() > 0.5 ? 1 : -1) * (3 + rng() * 13),
         s = start + rng() * step;
-      if (this.height(4, s) < -2) continue;
+      if (bore || (byStation && x > 0) || (double && x < 0 && x > -8.4) || this.height(4, s) < -2)
+        continue;
       const h = rng() * 0.78;
       land.ball(
         this.region(s) === 1 ? '#a36247' : pick(['#9a9b77', '#76865d', '#638d32', '#89965a']),
@@ -239,14 +313,46 @@ export class Route {
       obj.position.set(...p(x, s, y));
       obj.rotation.y = yaw;
       obj.layers.enable(casterLayer);
+      if (model !== mill.sails && model !== dome.rings && !halls.some((h) => h === model)) {
+        const radius =
+          model === beacon ? 3.2 : model === mill.tower ? 5 : trees.some((t) => t === model) ? 3.9 : 7;
+        obstacles.push([obj.position.x, obj.position.z, radius * scale]);
+      }
+      if (model === works) {
+        obj.updateMatrix();
+        for (const dx of [-2.55, 2.55])
+          stacks.push(new T.Vector3(dx, dx < 0 ? 24 : 19, 0).applyMatrix4(obj.matrix));
+      }
       group.add(obj);
       return obj;
     }
     const region = this.region(start + step / 2);
-    const cycle = T.MathUtils.euclideanModulo(index, 64);
+    if (start === stop) {
+      const hall = place(halls[region === 0 ? 0 : 1], 0, stop, 1, this.yaw(stop), 0);
+      hall.name = 'station';
+      // The concourse is elongated along the tracks, not a point obstacle.
+      for (let z = -16; z <= (region === 0 ? 16 : 24); z += 4) {
+        const pt = new T.Vector3(9, 0, z).applyQuaternion(hall.quaternion).add(hall.position);
+        obstacles.push([pt.x, pt.z, 6.6]);
+      }
+    }
+    if (start === plan.lake) {
+      const s = plan.lake + 16,
+        x = plan.lakeSide * (plan.landmark === 0 ? 68 : 49);
+      if (plan.landmark === 0) {
+        place(dome.base, x, s, 1, 0, 0).name = 'observatory';
+        place(dome.rings, x, s, 1, 0, 19.43).name = 'orbits';
+      } else if (plan.landmark === 1)
+        place(aqueduct, x, s, 1, 0.46 * plan.lakeSide, 0).name = 'aqueduct';
+    }
     if (region === 0) {
       for (let i = 0; i < 11; i++)
-        place(trees[1 + (i % 2)], 15 + rng() * 42, start + rng() * step, 0.47 + rng() * 0.44);
+        place(
+          trees[1 + (i % 2)],
+          (byStation ? 29 : 15) + rng() * 42,
+          start + rng() * step,
+          0.47 + rng() * 0.44,
+        );
       for (let i = 0; i < 2; i++) {
         const s = start + rng() * step,
           x = -33 - rng() * 36;
@@ -262,9 +368,10 @@ export class Route {
           true,
         );
       }
-      if (cycle === 2 || cycle === 9) place(beacon, -16, start + 27, 0.9, 0, 0);
+      if (cycle === plan.lighthouse || cycle === plan.secondBeacon)
+        place(beacon, -16, start + 27, 0.9, 0, 0);
     }
-    if (region === 1) {
+    if (region === 1 && !bore) {
       for (const sign of [-1, 1]) {
         for (let i = 0; i < 7; i++) {
           const x = sign * (39 + rng() * 12),
@@ -312,8 +419,8 @@ export class Route {
         const sign = rng() < 0.5 ? 1 : -1;
         place(trees[i % 3], sign * (45 + rng() * 34), start + 9 + rng() * 14, 0.65 + rng() * 0.52);
       }
-      if (index % 3 === 0) {
-        const sign = index % 2 === 0 ? 1 : -1;
+      if (plan.windmills.includes(cycle)) {
+        const sign = byStation || rng() < 0.5 ? -1 : 1;
         const x = sign * (sign === 1 ? 23 : 35),
           s = start + 12,
           scale = 0.94 + rng() * 0.34,
@@ -324,7 +431,8 @@ export class Route {
         sails.name = 'sails';
       }
       for (const sign of [-1, 1]) {
-        const x = sign * 5;
+        if (byStation && sign === 1) continue;
+        const x = sign === 1 ? 5 : -10.5;
         for (let k = start; k < start + step; k += 4) {
           land.box('#905735', ...p(x, k, this.height(x, k) + 0.54), 0.15, 1.39, 0.15);
           for (const h of [0.5, 1.02]) {
@@ -346,7 +454,9 @@ export class Route {
     }
     return group;
   }
-  update(s: number) {
+  update(s: number, seconds = s / 10) {
+    this.stacks.length = 0;
+    for (const lap of this.plans.keys()) if (Math.abs(lap - s / circuit) > 2) this.plans.delete(lap);
     const n = Math.floor(s / step);
     for (const [i, part] of this.pieces) {
       if (i >= n - 5 && i <= n + 7) continue;
@@ -362,8 +472,20 @@ export class Route {
       }
       const block = this.pieces.get(i)!;
       block.position.z = s - i * step;
+      const hall = block.getObjectByName('station');
+      if (hall?.children.length) {
+        const sign = hall.children[0] as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
+        sign.material.opacity = 1 - smooth(Math.abs(block.position.z), 55, 114);
+      }
+      const orbit = block.getObjectByName('orbits');
+      if (orbit) orbit.rotation.set(0.28, seconds * 0.26, seconds * 0.13);
       const rotor = block.getObjectByName('sails');
-      if (rotor) rotor.rotation.z = s * 0.056 + i;
+      if (rotor) rotor.rotation.z = seconds * 0.56 + i;
+      for (const stack of block.userData.stacks) {
+        const point = stack.clone();
+        point.z += block.position.z;
+        if (Math.abs(point.z) < 139) this.stacks.push(point);
+      }
     }
     for (const k of this.bends.keys()) if (Math.abs(k - s / 126) > 5) this.bends.delete(k);
   }

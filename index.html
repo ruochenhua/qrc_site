@@ -15,7 +15,9 @@
   <body>
     <main>
       <canvas id="journey" aria-label="云上铁道，拖动可调整视角，滚轮可缩放"></canvas>
-      <div id="window" hidden></div>
+      <div id="window" hidden>
+        <button id="swap" class="glass" type="button">看右窗 →</button>
+      </div>
       <div class="shade"></div>
       <div id="arrival" role="status" aria-atomic="true"></div>
       <header>
@@ -57,7 +59,7 @@
           </button>
           <div class="glass" id="views" hidden>
             <button aria-pressed="true">列车跟随</button><button>车头前望</button>
-            <button>车厢靠窗</button><button>车侧远景</button>
+            <button>车厢靠窗</button><button>车侧远景</button><button>迎面跟拍</button>
           </div>
         </nav>
         <button class="glass" id="fullscreen" aria-label="进入全屏">
@@ -80,6 +82,9 @@
       <div class="rule">✦</div>
       <div class="trip"><strong id="stamp"></strong><span id="distance"></span></div>
       <p id="entry"></p>
+      <div id="postmark" hidden>
+        <span>途经</span><strong id="station"></strong><span id="mileage"></span>
+      </div>
       <a href="https://github.com/ruochenhua" target="_blank" rel="noopener noreferrer"
         >在 GitHub 找到我 ↗</a
       >
@@ -88,6 +93,19 @@
       <button class="close" aria-label="关闭设置">×</button>
       <small>SKY RAILWAY　 /　 SETTINGS</small>
       <h2 id="settings-title">旅途设置</h2>
+      <div class="sky-choice" role="radiogroup" aria-label="时段">
+        <span>时段</span>
+        <label><input type="radio" name="light" value="auto" checked />自动</label>
+        <label><input type="radio" name="light" value="day" />白昼</label>
+        <label><input type="radio" name="light" value="dusk" />黄昏</label>
+        <label><input type="radio" name="light" value="night" />星夜</label>
+      </div>
+      <div class="sky-choice" role="radiogroup" aria-label="天气">
+        <span>天气</span>
+        <label><input type="radio" name="weather" value="auto" checked />自动</label>
+        <label><input type="radio" name="weather" value="clear" />晴朗</label>
+        <label><input type="radio" name="weather" value="rain" />细雨</label>
+      </div>
       <label>音乐音量 <input type="range" id="music-volume" min="0" max="100" value="48" /></label>
       <label>环境音量 <input type="range" id="volume" min="0" max="100" value="26" /></label>
       <label>自动隐藏界面 <input type="checkbox" id="hide" /></label>

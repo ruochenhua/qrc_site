@@ -368,6 +368,57 @@ label,
 input {
   accent-color: #1b5c5a;
 }
+.sky-choice {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 8px 0;
+}
+.sky-choice span {
+  min-width: 3em;
+}
+.sky-choice label {
+  flex: 1;
+  position: relative;
+  justify-content: center;
+  margin: 0;
+  min-height: 42px;
+  cursor: pointer;
+  font-size: 14px;
+  border-radius: 10px;
+  background: #f1e8d5;
+}
+.sky-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sky-choice label:hover {
+  background: #e8dabd;
+}
+.sky-choice label:has(:checked) {
+  background: #195453;
+  color: #fff4d0;
+}
+.sky-choice label:has(:focus-visible) {
+  outline: 3px solid #d79735;
+  outline-offset: 1px;
+}
+@media (max-height: 720px), (max-width: 380px) {
+  #settings {
+    padding: 22px 24px;
+  }
+  #settings > label,
+  #settings p,
+  #settings .reset {
+    margin: 12px 0;
+    line-height: 1.6;
+  }
+}
 input[type='checkbox'] {
   width: 20px;
   height: 20px;
@@ -457,6 +508,12 @@ nav {
 }
 #camera svg {
   flex: none;
+}
+@media (max-width: 390px) {
+  dialog small {
+    font-size: 10px;
+    letter-spacing: 0.6px;
+  }
 }
 @media (max-width: 355px) {
   nav {
@@ -588,5 +645,76 @@ nav {
   #arrival > div {
     padding: 12px 0;
     font-size: 26px;
+  }
+}
+
+#swap {
+  position: absolute;
+  top: max(104px, calc(env(safe-area-inset-top) + 64px));
+  right: calc(var(--frame) + 14px);
+  padding: 0 15px;
+  font-size: 14px;
+  pointer-events: auto;
+  transition: opacity 0.5s;
+}
+.idle #swap {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-height: 500px) {
+  #swap {
+    top: 68px;
+  }
+}
+#postmark {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: 100%;
+  margin: 20px 0 24px;
+  padding: 7px 14px;
+  border: 3px double currentColor;
+  border-radius: 5px;
+  color: #9b492e;
+  font:
+    14px Georgia,
+    serif;
+  transform: rotate(-2deg);
+}
+#postmark strong {
+  border-inline: 1px dotted currentColor;
+  padding-inline: 12px;
+  font:
+    600 19px 'Songti SC',
+    serif;
+  letter-spacing: 0.08em;
+}
+@media (max-height: 650px) {
+  #journal {
+    padding: 22px 26px;
+  }
+  #journal h2 {
+    font-size: 24px;
+    margin: 4px 0 12px;
+  }
+  #journal p {
+    line-height: 1.6;
+    margin: 10px 0;
+  }
+  #journal .rule {
+    margin: 12px auto;
+  }
+  #postmark {
+    margin: 12px 0 16px;
+  }
+}
+@media (max-width: 390px) {
+  #journal {
+    padding-inline: 22px;
+  }
+  #postmark {
+    gap: 10px;
+    padding-inline: 10px;
   }
 }

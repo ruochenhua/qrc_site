@@ -65,6 +65,11 @@ export const lightShader = /* glsl */ `
     vec2 p=vec2(world.x,world.z-travel);
     float cloud=sin(p.x*.078+p.y*.085)+.64*sin(p.y*.126-p.x*.041)+.34*cos(p.x*.2+p.y*.17);
     vec3 light=mix(vec3(1.09,1.035,.984),vec3(.68,.8,1.),smoothstep(.64,1.64,cloud));
-    return base * light * mix(vec3(1.),vec3(.44,.55,.76),shadeAt(world));
+    vec3 direct=base*light*mix(vec3(1.),vec3(.44,.55,.76),shadeAt(world));
+    vec3 evening=direct*vec3(1.09,.53,.31)+vec3(.038,.014,.035);
+    vec3 night=direct*vec3(.091,.157,.305)+vec3(.004,.011,.029);
+    vec3 lit=palette(direct,evening,night);
+    vec3 diffuse=base*palette(vec3(.41,.55,.68),vec3(.47,.31,.29),vec3(.065,.105,.19));
+    return mix(lit,diffuse+vec3(.01,.017,.026),.83*atmosphere.z);
   }
 `;

@@ -10,6 +10,29 @@ const { Route } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
 );
 const route = new Route(undefined, 1464583847);
+const sky = await build({ entryPoints: ['src/weather.ts'], bundle: true, format: 'esm', write: false });
+const { conditions } = await import(
+  'data:text/javascript;base64,' + Buffer.from(sky.outputFiles[0].contents).toString('base64')
+);
+function forecast(time, light = 'auto', weather = 'auto') {
+  return conditions(new Vector3(), time, route.seed, light, weather);
+}
+assert.deepEqual(forecast(0).toArray(), [0, 0, 0]);
+assert.deepEqual(forecast(140, 'auto', 'clear').toArray(), [1, 0, 0]);
+assert.deepEqual(forecast(220, 'auto', 'clear').toArray(), [0, 1, 0]);
+assert.deepEqual(forecast(360, 'auto', 'clear').toArray(), [0, 0, 0]);
+assert.deepEqual(forecast(220, 'day', 'rain').toArray(), [0, 0, 1]);
+assert.deepEqual(forecast(0, 'night', 'rain').toArray(), [0, 1, 1]);
+let showers = 0;
+for (let second = 1; second <= 267 * 6; second++) {
+  const previous = forecast(second - 1);
+  const now = forecast(second);
+  assert.ok(now.x >= 0 && now.y >= 0 && now.x + now.y <= 1);
+  assert.ok(now.z >= 0 && now.z <= 1 && now.distanceTo(previous) < 0.13);
+  if (now.z === 1 && previous.z < 1) showers++;
+}
+assert.equal(showers, 6);
+console.log('Daylight cycle, showers and independent overrides passed');
 for (let s = 0; s < 5000; s += 2) {
   const next = route.nextCar(s);
   const spacing = Math.hypot(next - s, route.x(next) - route.x(s));
@@ -42,11 +65,49 @@ assert.deepEqual(climate(1720).toArray(), [0, 0, 1]);
 for (const edge of [420, 932, 1444, 1956]) {
   assert.ok(climate(edge - 0.01).distanceTo(climate(edge + 0.01)) < 0.001);
 }
-route.update(1120);
+const plan = route.events(0);
+assert.deepEqual(route.events(1800), plan);
+assert.equal(plan.entrance % 32, 0);
+assert.ok([64, 96].includes(plan.exit - plan.entrance));
+assert.ok(plan.meeting >= 1152 && plan.meeting <= 1216);
+assert.ok(plan.tunnelOpen && plan.crossing);
+assert.equal(plan.stationName, '晴汐站');
+const plans = Array.from({ length: 12 }, (_, i) => route.events(i * 2048));
+assert.equal(plans[1].stationName, '风穗站');
+assert.equal(new Set(plans.map((p) => p.landmark)).size, 3);
+assert.ok(plans.some((p) => !p.tunnelOpen));
+assert.ok(plans.some((p) => !p.crossing));
+for (const [lap, p] of plans.entries()) {
+  assert.equal(p.station % 32, 0);
+  assert.equal(route.region(p.station), lap % 2 === 0 ? 0 : 2);
+  assert.equal(route.region(p.lake), 3);
+  assert.equal(new Set(p.windmills).size, 5);
+  assert.ok(p.tunnelOpen || p.crossing);
+}
+for (const p of plans.slice(0, 3)) {
+  route.update(p.station);
+  assert.ok(route.group.getObjectByName('station'));
+  route.update(p.lake);
+  assert.equal(Boolean(route.group.getObjectByName('observatory')), p.landmark === 0);
+  assert.equal(Boolean(route.group.getObjectByName('aqueduct')), p.landmark === 1);
+  if (p.landmark === 0) {
+    const orbit = route.group.getObjectByName('orbits');
+    const old = orbit.rotation.y;
+    route.update(p.lake, 425);
+    assert.notEqual(orbit.rotation.y, old);
+  }
+}
+assert.deepEqual(route.events(0), plan, 'Itinerary is stable when revisiting a dropped block');
+route.update(598);
+assert.ok(route.stacks.length > 0);
+route.update(1120, 100);
+assert.ok(route.group.children.some((g) => g.getObjectByName('terrain').geometry.attributes.bend));
 const sails = route.group.getObjectByName('sails');
 assert.ok(sails);
 const angle = sails.rotation.z;
-route.update(1122);
+route.update(1122, 100);
+assert.equal(sails.rotation.z, angle, 'Travel distance should not drive wind');
+route.update(1122, 101);
 assert.notEqual(sails.rotation.z, angle);
 route.update(1720);
 assert.equal(route.group.getObjectByName('sails'), undefined);
@@ -103,6 +164,24 @@ try {
   assert.equal(new Set(tracks.map((t) => t[3])).size, 4);
   for (const [title, min, max] of tracks)
     assert.ok(min > 0.002 && max < 1, title + ' loop peaks ' + min + ' to ' + max);
+  const reprise = await studio.evaluate(async () => {
+    const ctx = new OfflineAudioContext(1, 8 * 16000, 16000);
+    const music = new Score.TravelMusic(ctx, ctx.destination);
+    const bars = [];
+    music.playBar = (region, bar) => bars.push([region, bar]);
+    music.scheduleThrough(3);
+    music.setRegion(1);
+    music.scheduleThrough(6);
+    music.setRegion(0);
+    music.scheduleThrough(8);
+    return bars;
+  });
+  assert.deepEqual(reprise, [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [0, 2],
+  ]);
   await studio.close();
   console.log('All four music loops passed');
   const page = await browser.newPage({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 0.5 });
@@ -134,17 +213,31 @@ try {
   await page.keyboard.press('Escape');
   await el('play').click();
   console.log('Sound, speed and pause passed');
-  for (const name of ['车头前望', '车厢靠窗', '车侧远景', '列车跟随']) {
+  for (const name of ['车头前望', '车厢靠窗', '车侧远景', '迎面跟拍', '列车跟随']) {
     await el('camera').click();
     await el('views').getByText(name).click();
     assert.equal(await el('window').isVisible(), name === '车厢靠窗');
     assert.equal(await page.locator('#camera span').innerText(), name);
+    if (name === '车厢靠窗') {
+      await el('swap').click();
+      assert.match(await el('swap').innerText(), /左窗/);
+    }
+    if (name === '车侧远景') {
+      await page.keyboard.press('c');
+      assert.equal(await page.locator('#camera span').innerText(), '迎面跟拍');
+    }
   }
   await page.locator('.log').click();
   await page.waitForFunction((old) => document.querySelector('#distance').innerText !== old, distance);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator('[data-dialog=settings]').click();
+  const mode = (name, value) => page.locator('input[name="' + name + '"][value="' + value + '"]');
+  assert.ok(await mode('light', 'auto').isChecked());
+  assert.ok(await mode('weather', 'auto').isChecked());
+  await mode('light', 'night').check();
+  await mode('weather', 'rain').check();
+  assert.ok(await el('settings').evaluate((d) => d.scrollWidth <= d.clientWidth));
   await el('volume').press('ArrowRight');
   await el('music-volume').press('ArrowRight');
   assert.equal(await el('music').getAttribute('aria-pressed'), 'true');
@@ -156,8 +249,21 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   const compact = await page.locator('nav').boundingBox();
   assert.ok(compact.x >= 0 && compact.x + compact.width <= 320);
+  await page.keyboard.press('c');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('canvas').width !== 300);
+  assert.equal(await el('speed').innerText(), '1.5×');
+  assert.equal(await page.locator('#camera span').innerText(), '车头前望');
+  assert.ok(await mode('light', 'night').isChecked());
+  assert.ok(await mode('weather', 'rain').isChecked());
+  assert.equal(await el('volume').inputValue(), '27');
+  assert.equal(await el('music-volume').inputValue(), '0');
+  assert.equal(await el('sound').getAttribute('aria-label'), '开启环境音');
+  assert.equal(await el('music').getAttribute('aria-pressed'), 'false');
   assert.deepEqual(errors, []);
-  console.log('Desktop, mobile, sound controls, journal, motion and four cameras passed');
+  console.log(
+    'Desktop, mobile, sound controls, journal, motion and settings persistence and five cameras passed',
+  );
 } finally {
   await browser?.close();
   server.close();

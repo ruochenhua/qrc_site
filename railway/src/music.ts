@@ -198,7 +198,7 @@ function score(ctx: BaseAudioContext, mix: GainNode) {
 export class TravelMusic {
   private region = 0;
   private playBar: ReturnType<typeof score>;
-  private nextBar = 0;
+  private nextBar = themes.map(() => 0);
   private nextTime = 0;
   private timer?: number;
   constructor(
@@ -224,7 +224,9 @@ export class TravelMusic {
   }
   scheduleThrough(end: number) {
     while (this.nextTime < end) {
-      this.playBar(this.region, this.nextBar++, this.nextTime);
+      const bar = this.nextBar[this.region];
+      this.playBar(this.region, bar, this.nextTime);
+      this.nextBar[this.region] = (bar + 1) % themes[this.region].bars.length;
       this.nextTime += themes[this.region].seconds;
     }
   }
@@ -245,6 +247,5 @@ export class TravelMusic {
   setRegion(region: number) {
     if (this.region === region) return;
     this.region = region;
-    this.nextBar = 0;
   }
 }

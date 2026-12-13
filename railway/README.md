@@ -28,3 +28,19 @@ Use case: stylized-concept. Production asset, an ultrawide panoramic distant sky
 `assets/railway/brass.png` 用内置 imagegen 生成。黄铜山谷使用独立的砂岩和工业城全景。其余三段使用 sky.png 的不同取景和雾色。着色器按贴图尺寸和纬度修正比例，过渡区通过雾气淡化两层轮廓。
 
 Use case: stylized-concept. Production SKYBOX for a cel-shaded fantasy railway world. Generate an extremely wide 3:1 ultrawide panoramic matte painting, full bleed. Horizontal view at eye level. Only very distant features. The top 60% is luminous clear teal-blue sky graded down to a soft warm apricot haze at the horizon with immense billowing cream clouds with pale violet shadows, dramatic golden edges and delicate wind streaks, in bright afternoon sunlight from the upper left. Below, many overlapping layers of sunlit ochre and rust sandstone mesas, narrow spires, winding canyons and flat top buttes fading away in the luminous copper mist. The silhouettes of mesa tops extend up to 42% down from top here and there. In the lower middle distance are several very far away compact steampunk industrial settlements nestled into the mesas. A cluster near 38% from the left has ornate Victorian copper domes, slim brick smokestacks with long trails of soft white steam, spired clock towers, tiny golden sunlit windows and a delicate iron viaduct bridging the gap between two mesas. Dreamy bright hand-painted Japanese summer anime scenery, nuanced atmospheric perspective, clean graphic shapes, bold light and shadow, subtly textured brushwork. No close foreground, no close buildings, no visible ground in front, no train, no vehicles or airships, no floating islands, no snow, no green fields, no water, no sun disk, no text or logos or borders.
+
+## 旅途与机位
+
+- 按 C 切换列车跟随、车头前望、车厢靠窗、车侧远景、迎面跟拍。竖屏侧拍更靠近车头，外部镜头接近山谷隧道时沿轨道收拢。
+- 车厢靠窗时可以点右上角的按钮换到另一侧。浏览器在本机保存机位、车窗朝向、车速、音量及自动隐藏偏好。每次打开仍默认静音。每首配乐在本次旅程里单独记住下一小节。
+- 每圈 2048 米。第一圈正常速度约 19 至 26 秒经过右侧的晴汐站，约 70 秒进入山谷隧道，约 118 秒与红色列车交会。使用 M 开启环境音可听到站铃、隧道回声和交会汽笛。
+- src/encounters.ts 根据路线种子和圈数安排景物。从第二圈起，山谷隧道与原野会车每圈至少出现其一。隧道长 64 或 96 米。海岸的晴汐站和原野的风穗站逐圈交替，列车经过时不停靠。旅行手记只保留本次旅程最近一站的站名和里程，刷新即重置。
+- src/station.ts 生成站台、站房与站牌。src/lake.ts 生成镜湖上的帆船、浑天仪和古桥遗迹。连续三圈可以看到三种湖景，桥两侧的布景随路线变化。
+- 风车、飞艇、飞鸟、工厂蒸汽、草木与水面由旅途时钟驱动，不随列车变速。暂停或隐藏页面时，旅途时钟与行驶距离一起停止。
+- 在 railway 目录运行 `node review.mjs` 生成固定路线的机位截图，默认目录为 `node_modules/.cache/railway-review`。
+
+## 昼夜与天气
+
+- 旅途设置里的时段和天气可以分别选择。两项都默认自动，也可以固定为白昼、黄昏或星夜，搭配晴朗或细雨。浏览器会记住选择。刷新页面后，自动模式从晴朗白昼重新开始。
+- src/weather.ts 用旅途时钟计算光照和雨量。昼夜周期为 360 秒，前 90 秒保持日光。每 267 秒根据路线种子安排一场 65 秒的阵雨，包含渐入与渐出。切换车速不改变这两个周期，暂停或隐藏页面则同时冻结它们。
+- src/horizon.ts 让天空、水面和远景雾共用时段与雨量。车灯照亮前方，车窗和沿途灯具用顶点标记保留暖光。雨丝按世界坐标生成，车厢靠窗机位另有沿玻璃滑落的水珠。雨声受环境音开关与音量控制，进入隧道时减弱。

@@ -95,21 +95,24 @@ export function airship(material: T.Material) {
   for (const part of group.children) if (part instanceof T.Mesh) part.material = material;
   // Two flights per circuit. Each has a fixed world-space crossing point.
   // The reset is beyond the distance at which the horizon shader fades out.
-  function update(s: number, trackX: (d: number) => number) {
+  function update(s: number, trackX: (d: number) => number, seconds: number) {
     const flight = Math.round((s - 120) / 1024);
     const crossing = flight * 1024 + (flight % 2 === 0 ? 132 : 232);
     const elapsed = s - crossing;
     group.visible = Math.abs(elapsed) < 270;
     if (!group.visible) return;
+    // Fly a shallow independent orbit around the waypoint. Changing playback
+    // speed changes our encounter time, never the propeller or airship speed.
+    const phase = seconds * 0.08 + flight * 1.37 - 0.64;
     const side = flight % 2 === 0 ? -1 : 1;
     group.position.set(
-      trackX(crossing) + side * (49 + elapsed * 0.53),
-      19.5 + 1.3 * Math.sin(elapsed * 0.024),
-      elapsed * 0.87,
+      trackX(crossing) + side * (14 + 51 * Math.sin(phase)),
+      21 + 1.4 * Math.sin(seconds * 0.38),
+      elapsed + 19 * Math.cos(phase),
     );
-    group.rotation.y = side === -1 ? pi - 0.24 : 0.24;
-    group.rotation.z = 0.038 * Math.sin(elapsed * 0.03);
-    prop.rotation.x = s * 1.23;
+    group.rotation.y = Math.atan2(19 * Math.sin(phase), side * 51 * Math.cos(phase));
+    group.rotation.z = 0.038 * Math.sin(seconds * 0.3);
+    prop.rotation.x = seconds * 12.3;
   }
   return { group, update };
 }

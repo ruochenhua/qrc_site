@@ -15,7 +15,7 @@ export function town(clock: boolean) {
     for (let y = 2; y < h - 3; y += 4) {
       b.box(copper, 0, y - 1.7, 0, r * 2.16, 0.3, r * 2.16);
       for (const dx of [-1, 0, 1]) {
-        b.box(ink, dx * r * 0.61, y, side * r, 1.04, 2.38, 0.28);
+        b.illuminate(() => b.box(ink, dx * r * 0.61, y, side * r, 1.04, 2.38, 0.28));
         b.box(ink, r * side, y, dx * r * 0.61, 0.28, 2.38, 1.04);
       }
     }
@@ -161,7 +161,7 @@ export function lighthouse() {
     b.box(ink, 0, j * 3.48, radius - 0.089, 0.48, 1.05, 0.17);
   }
   b.tube(ink, 0, 15.55, 0, 2.52, 0.46, 'y', 1, 24);
-  b.tube(gold, 0, 16.93, 0, 1.27, 2.45, 'y', 1, 20);
+  b.illuminate(() => b.tube(gold, 0, 16.93, 0, 1.27, 2.45, 'y', 1, 20));
   b.tube('#c13722', 0, 18.91, 0, 1.94, 1.6, 'y', 0.06, 24);
   b.tube(frame, 0, 19.97, 0, 0.087, 1.69);
   for (let j = 0; j < 16; j++) {
