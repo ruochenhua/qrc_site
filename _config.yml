@@ -1,0 +1,15 @@
+# Root GitHub Pages build. The previous projects stay in the checkout only.
+exclude:
+  - assets/world
+  - assets/y2k
+  - cyber-money-tree
+  - cybertravel
+  - dev-blog
+  - firework-master
+  - site-world
+  - railway
+  - docs
+  - tools
+  - CLAUDE.md
+  - CONTEXT.md
+  - favicon.ico

@@ -1,0 +1,592 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: #45b6e7 url(sky.png) center/cover no-repeat;
+  color: #fff;
+  font:
+    15px/1.5 system-ui,
+    'PingFang SC',
+    sans-serif;
+  overflow: hidden;
+  --edge: clamp(24px, 3.5vw, 68px);
+}
+main,
+canvas,
+.shade,
+#window {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  touch-action: none;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.shade,
+#window {
+  pointer-events: none;
+}
+.shade {
+  background: linear-gradient(
+    180deg,
+    #09335762,
+    transparent 21%,
+    transparent 69%,
+    #10292f73 93%,
+    #091a258f
+  );
+}
+/* A rectangular wall surrounds the rounded opening. Its opaque outer
+   shadow continues underneath all four corners of the viewport. */
+#window {
+  overflow: hidden;
+  --frame: clamp(22px, 5vmin, 54px);
+}
+#window::before {
+  content: '';
+  position: absolute;
+  inset: var(--frame);
+  border-radius: clamp(38px, 9vmin, 112px);
+  box-shadow:
+    inset 0 0 32px 4px #29181099,
+    0 0 0 5px #2c1c17,
+    0 0 0 7px #f3d391,
+    0 0 0 11px #b27a33,
+    0 0 0 13px #533729,
+    0 0 0 17px #925a31,
+    0 0 0 19px #b77c45,
+    0 0 0 21px #48291e,
+    0 0 0 max(80px, 16vmin) #643b27;
+  background: linear-gradient(
+    117deg,
+    transparent 13%,
+    #fff1 13% 22%,
+    transparent 22% 25%,
+    #ffffff0c 25% 28%,
+    transparent 28%
+  );
+}
+#window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  --rivet: radial-gradient(
+    circle,
+    #ffdf87 0 12%,
+    #c98b42 27%,
+    #733b12 49%,
+    #29190e 60%,
+    transparent 68%
+  );
+  background:
+    var(--rivet) 12px 12px,
+    var(--rivet) right 12px top 12px,
+    var(--rivet) left 12px bottom 12px,
+    var(--rivet) right 12px bottom 12px;
+  background-size: 11px 11px;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 20px #23130d88;
+}
+header,
+footer,
+.actions,
+nav,
+button,
+.brand,
+.place div,
+.trip,
+label,
+.rule {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  justify-content: space-between;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+header {
+  top: max(28px, env(safe-area-inset-top));
+}
+footer {
+  bottom: max(38px, env(safe-area-inset-bottom));
+  align-items: end;
+}
+header > *,
+footer > * {
+  pointer-events: auto;
+}
+.idle header,
+.idle footer {
+  opacity: 0;
+}
+.brand,
+.place {
+  text-shadow: 0 2px 9px #14354480;
+  pointer-events: none;
+  user-select: none;
+}
+.brand {
+  font:
+    600 29px Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -1px;
+  gap: 10px;
+}
+.brand img {
+  width: 57px;
+  filter: drop-shadow(0 2px 6px #17344b52);
+}
+button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 30px;
+  padding: 0;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #ffbc3a;
+  outline-offset: 4px;
+}
+button:hover {
+  background: #ffffff26;
+}
+button:active {
+  transform: scale(0.94);
+}
+.glass {
+  background: #0d3045a3;
+  border: 1px solid #ffffff65;
+  box-shadow:
+    0 3px 18px #102c3821,
+    inset 0 0 1px #fff5;
+  backdrop-filter: blur(17px) saturate(130%);
+  -webkit-backdrop-filter: blur(17px) saturate(130%);
+}
+button.glass:hover {
+  background: #173b4bd9;
+}
+.actions {
+  gap: 12px;
+}
+.log {
+  padding: 0 19px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.place div {
+  gap: 10px;
+  font:
+    600 11px Georgia,
+    serif;
+  letter-spacing: 3px;
+  color: #fff5d1;
+}
+.place div:after {
+  content: '';
+  width: 42px;
+  height: 1px;
+  background: #fff4cba6;
+}
+.place i {
+  font: 18px Georgia;
+  color: #ffdc85;
+}
+h1 {
+  font:
+    600 clamp(32px, 3vw, 52px) / 1.25 'Songti SC',
+    STSong,
+    'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.14em;
+  margin: 6px 0 0;
+}
+nav {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  padding: 8px 13px;
+  gap: 6px;
+  border-radius: 48px;
+  background: #102d37bf !important;
+}
+#play {
+  background: #fff6de;
+  color: #17343c;
+}
+#play:hover {
+  background: white;
+  transform: scale(1.07);
+}
+#play svg {
+  width: 18px;
+}
+#speed {
+  font: 600 16px system-ui;
+}
+.line {
+  height: 20px;
+  width: 1px;
+  background: #fff5;
+  margin: 0 6px;
+}
+#camera {
+  padding: 0 9px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.chevron {
+  width: 16px;
+}
+#views {
+  position: absolute;
+  bottom: 74px;
+  right: 0;
+  background: #112f3ee6;
+  padding: 8px;
+  border-radius: 20px;
+  width: 164px;
+}
+#views button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 14px;
+}
+#views [aria-pressed='true'] {
+  color: #ffe8aa;
+  background: #fff1;
+}
+#views [aria-pressed='true']:after {
+  content: '✓';
+}
+#fullscreen {
+  margin-bottom: 8px;
+}
+dialog {
+  padding: 38px 36px;
+  border: 1px solid #f6dda3;
+  outline: 1px solid #b79052;
+  outline-offset: -8px;
+  border-radius: 20px;
+  background: #fff9e9;
+  color: #183d40;
+  width: min(430px, 94vw);
+  box-shadow: 0 16px 64px #14242a42;
+  max-height: 92dvh;
+}
+dialog::backdrop {
+  background: #071f345c;
+  backdrop-filter: blur(5px);
+}
+.close {
+  position: absolute;
+  right: 14px;
+  top: 13px;
+  font-size: 28px;
+}
+dialog button:hover {
+  background: #17333415;
+}
+small {
+  font: 600 11px Georgia;
+  letter-spacing: 2px;
+  color: #966229;
+}
+h2 {
+  font:
+    600 30px 'Songti SC',
+    serif;
+  letter-spacing: 0.13em;
+  margin: 9px 0 22px;
+}
+p {
+  font-size: 15px;
+  line-height: 1.9;
+}
+.rule {
+  gap: 12px;
+  color: #b69153;
+  margin: 22px auto;
+}
+.rule:before,
+.rule:after {
+  content: '';
+  height: 1px;
+  background: #d9c396;
+  flex: 1;
+}
+.trip,
+label {
+  justify-content: space-between;
+  gap: 16px;
+}
+label,
+.reset {
+  margin: 18px 0;
+}
+input {
+  accent-color: #1b5c5a;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+.reset {
+  border: 1px solid #b89968;
+  padding: 0 18px;
+}
+a {
+  color: #175b59;
+}
+#error,
+noscript {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #16384cee;
+  border-radius: 14px;
+  padding: 20px;
+  width: min(86%, 370px);
+}
+@media (max-width: 800px) {
+  body {
+    --edge: 19px;
+  }
+  header {
+    top: max(18px, env(safe-area-inset-top));
+  }
+  .brand {
+    font-size: 22px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 39px;
+  }
+  .log {
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .actions {
+    gap: 7px;
+  }
+  footer {
+    bottom: max(24px, env(safe-area-inset-bottom));
+    padding-bottom: 78px;
+  }
+  #fullscreen {
+    margin: 0;
+  }
+  nav {
+    gap: 3px;
+    padding: 6px 9px;
+  }
+  #camera {
+    gap: 6px;
+  }
+  .place div {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) {
+  header {
+    top: 10px;
+  }
+  footer {
+    bottom: 10px;
+    padding-bottom: 0;
+  }
+  .place div {
+    display: none;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  #views {
+    bottom: 60px;
+  }
+  nav {
+    padding: 3px 6px;
+  }
+}
+nav {
+  width: max-content;
+  white-space: nowrap;
+}
+#camera svg {
+  flex: none;
+}
+@media (max-width: 355px) {
+  nav {
+    gap: 0;
+    padding: 4px;
+  }
+  #camera {
+    padding: 0 4px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .brand img {
+    width: 34px;
+  }
+}
+#music {
+  position: relative;
+}
+#music[aria-pressed='true'] {
+  color: #ffdfa0;
+  background: #ffda8221;
+}
+#music[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (max-width: 375px) {
+  nav {
+    padding-inline: 5px;
+    gap: 1px;
+  }
+  #camera {
+    letter-spacing: 0;
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .line {
+    margin: 0 3px;
+  }
+}
+@media (max-width: 340px) {
+  #camera svg:first-child {
+    display: none;
+  }
+  nav button {
+    min-width: 40px;
+  }
+}
+
+/* The route announcement stays visible even when idle controls fade away. */
+#arrival {
+  position: absolute;
+  top: max(11%, 76px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 100%);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  color: #fff9e6;
+  text-shadow:
+    0 2px 5px #162c40,
+    0 0 18px #152c47b0;
+}
+#arrival > div {
+  padding: 28px 0;
+  background: radial-gradient(ellipse closest-side, #0c293e99, transparent);
+  animation: arrival 4.6s ease both;
+  font:
+    600 clamp(32px, 5.7vmin, 58px) / 1.3 'Songti SC',
+    STSong,
+    'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+}
+#arrival span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font:
+    600 clamp(10px, 1.55vmin, 15px) / 2 Georgia,
+    serif;
+  letter-spacing: 0.32em;
+  color: #ffebbb;
+}
+#arrival span::before,
+#arrival span::after {
+  content: '';
+  width: min(15vw, 86px);
+  height: 7px;
+  background: linear-gradient(90deg, transparent, #ffdf94 92%);
+  clip-path: polygon(0 44%, 91% 38%, 95% 0, 100% 50%, 95% 100%, 91% 62%, 0 56%);
+}
+#arrival span::after {
+  transform: rotate(180deg);
+}
+@keyframes arrival {
+  0% {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  17%,
+  72% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arrival > div {
+    transform: none !important;
+  }
+}
+@media (max-height: 500px) {
+  #arrival {
+    top: 46px;
+  }
+  #arrival > div {
+    padding: 12px 0;
+    font-size: 26px;
+  }
+}

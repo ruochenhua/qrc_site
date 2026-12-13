@@ -1,0 +1,20 @@
+{
+  "name": "qrc-railway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --minify --legal-comments=linked --outfile=../assets/railway/ride.js",
+    "test": "node test.mjs",
+    "preview": "node server.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "esbuild": "^0.25.10",
+    "playwright": "^1.63.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  }
+}
