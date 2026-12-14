@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 436" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M0 60V0H60" fill="none" stroke="#796434" opacity=".28"/>
+      <path d="M56 59H60M59 56V60" stroke="#78563b" opacity=".4"/>
+    </pattern>
+    <pattern id="waves" width="59" height="34" patternUnits="userSpaceOnUse">
+      <path d="M6 7h9m2 0h3m-8 4h14m4 12h19m-8 4h12" stroke="#edf7d4" fill="none" opacity=".6"/>
+    </pattern>
+    <pattern id="furrow" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)">
+      <rect width="6" height="6" fill="#ecca77"/>
+      <path d="M0 0V6" stroke="#be9141" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="land" x2=".2" y2="1">
+      <stop stop-color="#e5b982"/><stop offset=".44" stop-color="#f3e1ab"/><stop offset=".8" stop-color="#d1dba0"/><stop offset="1" stop-color="#efd7a2"/>
+    </linearGradient>
+    <radialGradient id="water">
+      <stop stop-color="#72b2b7"/><stop offset="1" stop-color="#acd6c9"/>
+    </radialGradient>
+    <radialGradient id="edge" r=".72">
+      <stop offset=".61" stop-color="#c19855" stop-opacity="0"/><stop offset="1" stop-color="#9b642c" stop-opacity=".32"/>
+    </radialGradient>
+    <path id="sea" d="M-20 -20H185Q165 9 146 9L135 22 146 43 133 55 154 67 141 84 146 95Q117 101 120 128L102 135 113 146 102 179 119 195 98 217Q125 230 106 252L118 275Q111 292 146 302L142 317 169 326 167 346 197 359 174 369 171 383 139 387 142 401 123 423 125 460H-20Z"/>
+    <path id="lake" d="M233 315Q265 303 279 279T324 270L350 264 369 276Q380 294 406 288T442 291L434 312 445 333Q439 359 402 354L389 377 366 380 363 396 329 410Q292 394 281 376L258 371 267 349 240 340Z"/>
+    <path id="river" fill="none" d="M468 71Q429 81 444 108T413 148Q371 149 384 177T347 214Q312 214 317 235T303 281M334 372Q316 409 265 404T202 391 116 401"/>
+    <g id="peak" stroke="#84603e" stroke-width="1.3">
+      <path d="M-47 0 -30 -13 -23 -25 -18 -22 -1 -54 8 -37 15 -32 23 -18 41 -5 53 0" fill="#f2d296"/>
+      <path d="M-1 -54 8 -37 15 -32 23 -18 41 -5 53 0 26 -3 12 -1 2 -14 6 -21 -3 -29Z" fill="#bd8254" stroke="none"/>
+      <path d="M-14 -29 -1 -54 8 -37 15 -32 6 -34 5 -29 0 -38 -5 -30 -6 -35Z" fill="#ffedbc" stroke="none"/>
+      <path d="M-28 -6 -16 -17M-21 -6 -13 -15M-11 -11 -3 -23M-10 -20 -6 -26M9 -22 19 -10M10 -16 16 -9M18 -17 31 -6M5 -11 10 -6" fill="none" stroke-width="1"/>
+    </g>
+    <g id="range">
+      <use xlink:href="#peak" transform="translate(-47 -5) scale(.69)"/>
+      <use xlink:href="#peak" transform="translate(46 2) scale(.82)"/>
+      <use xlink:href="#peak"/>
+      <use xlink:href="#peak" transform="translate(-27 7) scale(.46)"/>
+    </g>
+    <g id="tree" stroke="#4f6848" stroke-width="1.25">
+      <path d="M0 3v-9"/>
+      <path d="M0 -22 -5 -12 -3 -13 -8 -5 -5 -6 -9 0 0 -2 8 0 4 -6 7 -5 3 -13 5 -12Z" fill="#779461"/>
+      <path d="M0 -20 -4 -12 -1 -13 -6 -6 -2 -7 -6 -2 0 -3Z" fill="#b5c979" stroke="none"/>
+    </g>
+    <g id="grove">
+      <use xlink:href="#tree" x="-8" y="-7"/>
+      <use xlink:href="#tree" x="9" y="-9"/>
+      <use xlink:href="#tree" x="-19"/>
+      <use xlink:href="#tree" y="4"/>
+      <use xlink:href="#tree" x="17" y="6"/>
+    </g>
+    <g id="woods">
+      <path d="M-63 10Q-72 -5 -52 -9T-26 -25Q4 -49 22 -25T64 3Q76 19 45 16T10 25 -36 16Z" fill="#95ac66" opacity=".4"/>
+      <use xlink:href="#grove" x="-28" y="-6"/>
+      <use xlink:href="#grove" x="12" y="-12"/>
+      <use xlink:href="#grove" x="37" y="2"/>
+      <use xlink:href="#grove" x="-4" y="10"/>
+      <use xlink:href="#tree" x="-46" y="9"/>
+    </g>
+    <g id="hamlet" stroke="#765530" stroke-width="1.2">
+      <path fill="#ffedb8" d="M-22 0v-11l6 -6 7 6v-14l6 -7 6 7v13l7 -8h10l6 9V0Z"/>
+      <path fill="#b45332" d="M-25 -10l9 -9h9l5 9h-7l-7 -7 -6 7Zm14 -15 8 -18 8 18Zm10 14 10 -10h12l7 10H14l-5 -7 -7 7Z"/>
+      <path d="M-17 0v-6h3v6M-4 -17v-4h2v4M6 0v-7h4v7M17 -7v3m5 -3v3M-26 2h57" fill="#795343"/>
+    </g>
+    <g id="mill" stroke="#70563d" stroke-width="1.5">
+      <path d="M-12 0 -7 -37H7L12 0Z" fill="#fff1be"/>
+      <path d="M0 -37H7L12 0H5Z" fill="#e1b576" stroke="none"/>
+      <path d="M-11 -35 0 -47 11 -35Z" fill="#b65433"/>
+      <path d="M-3 0v-9h6v9M-17 1h34" fill="#82503a"/>
+      <g transform="translate(0 -31) rotate(35)">
+        <path d="M0 -27V27M-27 0H27"/>
+        <path d="M0 -8h5v-19H0ZM0 8h-5v19H0ZM8 0v5h19V0ZM-8 0v-5h-19V0Z" fill="#fff6d8"/>
+        <circle r="3" fill="#835438"/>
+      </g>
+    </g>
+    <g id="boat" stroke="#416e71" stroke-width="1.3">
+      <path d="M-15 -4H16L10 2H-9Z" fill="#b46c48"/>
+      <path d="M0 -4V-30L-12 -8H0M4 -24 14 -8H4Z" fill="#fff6d9"/>
+      <path d="M-18 5h22m1 3h11" stroke="#fff2ca"/>
+    </g>
+    <g id="shore">
+      <use xlink:href="#sea"/><use xlink:href="#lake"/>
+      <path d="M46 102l12 -12 13 9 -5 13 -15 -1ZM70 254l7 -9 10 12 -8 4ZM302 308l15 -18 18 12 -3 9 -15 4Z"/>
+    </g>
+  </defs>
+  <rect width="720" height="436" fill="url(#land)"/>
+  <g fill="none" stroke="#b3864b" opacity=".5">
+    <path d="M110 100Q160 171 229 94T361 98 486 90 620 92 740 56" stroke-width="36" opacity=".3"/>
+    <path d="M110 95Q160 166 229 89T361 93 486 85 620 87 740 51"/>
+    <path d="M119 109Q169 180 237 103T361 112 490 99 620 106 740 67"/>
+    <path d="M139 117Q174 197 249 122T363 135 497 124 630 129 749 86"/>
+  </g>
+  <path fill="#a2bc79" opacity=".56" d="M152 345Q228 286 271 302T399 246 520 249 638 325 738 327V458H115ZM120 63Q195 45 220 101T319 155Q348 217 226 202T94 165Z"/>
+  <g stroke="#b49248" fill="url(#furrow)" opacity=".85">
+    <path d="M595 201l39 -14 23 45 -42 23ZM641 185l36 -12 21 38 -35 17ZM621 261l36 -22 25 35 -37 27ZM666 234l48 -22 19 34 -43 24ZM652 307l39 -29 33 47 -42 16Z"/>
+    <path d="M522 340l30 -10 25 47 -32 17ZM563 326l31 -21 32 45 -40 24ZM470 362l46 -18 18 48 -46 14Z"/>
+  </g>
+  <g fill="none" stroke="#bca46c">
+    <path d="M160 248Q242 196 284 214T400 206 572 245 715 149M535 226Q511 278 550 286T638 338 680 436" stroke="#ffebba" stroke-width="6"/>
+    <path d="M160 248Q242 196 284 214T400 206 572 245 715 149M535 226Q511 278 550 286T638 338 680 436" stroke-dasharray="3 4"/>
+  </g>
+  <use xlink:href="#river" stroke="#7ca097" stroke-width="12"/>
+  <use xlink:href="#river" stroke="#addece" stroke-width="9"/>
+  <use xlink:href="#shore" stroke="#c0af70" stroke-width="11" fill="none"/>
+  <use xlink:href="#shore" stroke="#fff1c6" stroke-width="8" fill="none"/>
+  <use xlink:href="#shore" stroke="#628f82" stroke-width="2" fill="url(#water)" fill-rule="evenodd"/>
+  <use xlink:href="#shore" fill="url(#waves)" fill-rule="evenodd"/>
+  <rect width="720" height="436" fill="url(#grid)"/>
+  <use xlink:href="#range" x="228" y="62"/>
+  <use xlink:href="#range" x="334" y="35"/>
+  <use xlink:href="#range" x="502" y="67"/>
+  <use xlink:href="#range" transform="translate(630 42) scale(1.3)"/>
+  <use xlink:href="#range" transform="translate(599 92) scale(.71)"/>
+  <use xlink:href="#range" transform="translate(285 167) scale(.72)"/>
+  <use xlink:href="#woods" transform="translate(170 85) scale(.65)"/>
+  <use xlink:href="#woods" transform="translate(243 177) scale(.8)"/>
+  <use xlink:href="#woods" transform="translate(642 121) scale(.83)"/>
+  <use xlink:href="#grove" x="693" y="93"/>
+  <use xlink:href="#grove" x="308" y="185"/>
+  <use xlink:href="#grove" x="217" y="277"/>
+  <use xlink:href="#woods" transform="translate(449 267) scale(.62)"/>
+  <use xlink:href="#woods" x="625" y="407"/>
+  <use xlink:href="#grove" x="692" y="381"/>
+  <use xlink:href="#grove" x="207" y="364"/>
+  <use xlink:href="#grove" transform="translate(415 410) scale(.75)"/>
+  <use xlink:href="#tree" x="319" y="308"/>
+  <use xlink:href="#tree" x="195" y="198"/>
+  <use xlink:href="#tree" x="242" y="291"/>
+  <use xlink:href="#boat" x="42" y="221"/>
+  <use xlink:href="#boat" transform="translate(76 52) scale(.76)"/>
+  <use xlink:href="#boat" transform="translate(402 315) scale(.7)"/>
+  <use xlink:href="#hamlet" transform="translate(191 273) scale(.68)"/>
+  <use xlink:href="#hamlet" transform="translate(280 231) scale(.66)"/>
+  <use xlink:href="#hamlet" transform="translate(523 264) scale(.6)"/>
+  <use xlink:href="#hamlet" transform="translate(498 175) scale(.83)"/>
+  <use xlink:href="#mill" x="649" y="280"/>
+  <use xlink:href="#mill" transform="translate(548 385) scale(.68)"/>
+  <use xlink:href="#mill" transform="translate(478 219) scale(.78)"/>
+  <!-- Coastal light and the high valley works. -->
+  <g transform="translate(119 131)" stroke="#68533d" stroke-width="1.4">
+    <path d="M-10 0 -6 -35H6L10 0Z" fill="#fff2cb"/>
+    <path fill="#b85436" d="M-8 -12 -7 -22H7L8 -12ZM-11 -36H11V-32H-11ZM-9 -45 0 -53 9 -45Z"/>
+    <path fill="#ffd357" d="M-6 -45H6V-36H-6Z"/>
+    <path d="M-19 1H14M-23 -41h9m-7 -6 8 3m27 3h9m-10 -3 8 -3" fill="none"/>
+  </g>
+  <g transform="translate(391 225)" stroke="#6a4933" stroke-width="1.5">
+    <path d="M-27 -51Q-34 -64 -20 -66T-1 -79M23 -46Q19 -56 35 -59" fill="none" stroke="#fff6d9" stroke-width="6"/>
+    <path fill="#ce8453" d="M-34 0 -31 -52H-24L-19 0ZM16 0 19 -44H26L30 0Z"/>
+    <path d="M-33 -50H-22M17 -42H28M-34 -46H-22M17 -38H28"/>
+    <path d="M-46 0v-16l11 -10 12 10h6v-12h34v12h17l9 -8v24Z" fill="#f6d097"/>
+    <path d="M-20 -27A20 19 0 0 1 20 -27ZM-50 -15l15 -13 15 13Z" fill="#71958a"/>
+    <path d="M-10 -27Q-9 -46 0 -46T10 -27M0 -46V-55M-50 2H49" fill="none"/>
+    <circle cy="-18" r="7" fill="#fff1ca"/>
+    <path d="M0 -22v4l4 2M-10 0v-6h20v6M-38 -9v4m7 -4v4m54 -5v5m7 -5v5m7 -5v5"/>
+  </g>
+  <rect width="720" height="436" fill="url(#edge)"/>
+  <g transform="translate(70 360)" stroke="#395757" fill="none">
+    <circle r="33"/><circle r="29" stroke-dasharray="1 4.06"/>
+    <path d="M-25 -25 25 25M-25 25 25 -25"/>
+    <path d="M0 -44 7 -7 39 0 7 7 0 39 -7 7 -39 0 -7 -7Z" fill="#fff2c8"/>
+    <path d="M0 0V-44L-7 -7ZM0 0H39L7 -7ZM0 0V39L7 7ZM0 0H-39L-7 7Z" fill="#476766"/>
+    <circle r="5" fill="#ba6c3b"/>
+    <text text-anchor="middle" y="-49" font-family="Georgia,serif" font-size="17" fill="#395757" stroke="none">N</text>
+  </g>
+</svg>

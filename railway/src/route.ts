@@ -1,19 +1,24 @@
 import * as T from 'three';
 import { Shapes, random, Point } from './shapes';
+import { sandstone, blossom, hay, bridgePost } from './scenery';
 import { town, tree, foundry, lighthouse, windmill } from './landmarks';
-import { circuit, itinerary, siding, tunnel } from './encounters';
+import { itinerary, siding, tunnel } from './encounters';
 import { station, platform, nameplates } from './station';
 import { observatory, ruins } from './lake';
 import { casterLayer } from './sunlight';
 
-export const regions = [
-  ['云海晴岸', 'AZURE COAST'],
-  ['黄铜山谷', 'BRASS VALLEY'],
-  ['风铃原野', 'WINDSONG FIELDS'],
-  ['镜湖长桥', 'MIRROR LAKE'],
-];
-const step = 32,
-  span = circuit / 4;
+import {
+  circuit,
+  span,
+  step,
+  origin as lead,
+  regionAt,
+  stations,
+  stationsAround,
+  woodland,
+  sidingStart,
+  sidingEnd,
+} from './geography';
 const smooth = T.MathUtils.smoothstep;
 const trees = [tree(0), tree(1), tree(2)],
   buildings = [town(false), town(true)];
@@ -24,8 +29,7 @@ const beacon = lighthouse(),
   mill = windmill(),
   works = foundry();
 const halls = [station(true), station(false)];
-nameplates(halls[0], '晴汐站');
-nameplates(halls[1], '风穗站');
+halls.forEach((hall, i) => nameplates(hall, stations[i].name));
 const dome = observatory(),
   aqueduct = ruins();
 const wood = ['#714634', '#946447', '#875d45'];
@@ -70,7 +74,9 @@ export class Route {
       const t = i / length,
         k = s - origin.z - dz * t;
       const offset = origin.x + dx * t - this.x(k);
-      const valley = smooth(k % circuit, 370, 416) * (1 - smooth(k % circuit, 932, 975));
+      const valley =
+        smooth(k % circuit, span - lead - 50, span - lead) *
+        (1 - smooth(k % circuit, 2 * span - lead, 2 * span - lead + 43));
       const edge = T.MathUtils.lerp(80, offset > 0 ? 7.3 : 22, valley);
       if (Math.abs(offset) > edge) {
         limit = Math.min(limit, i - 0.7);
@@ -110,12 +116,12 @@ export class Route {
     return s + dz;
   }
   region(s: number) {
-    return Math.floor((s + 92) / span + 4) % 4;
+    return regionAt(s);
   }
   // Centre the 88 m transition on the region sign. Both neighbouring
   // chunks sample the same profile at a shared edge.
   private blend(s: number, values: readonly number[]) {
-    const u = (s + 136) / span;
+    const u = (s + lead + 44) / span;
     const i = Math.floor(u),
       next = T.MathUtils.euclideanModulo(i, 4);
     return T.MathUtils.lerp(values[(next + 3) % 4], values[next], smooth((u - i) * span, 0, 88));
@@ -143,8 +149,10 @@ export class Route {
         (0.8 + 1.1 * Math.sin(x * 0.12 + s * 0.045) + 1.15 * Math.cos(s * 0.046)) +
       smooth(a, 28, 78) * (hill + 4);
     let height = this.blend(s, [coast, canyon, meadow, -16]);
+    const woods = woodland(s);
+    if (woods && (x > 0 || this.region(s) === 2)) height += woods * smooth(a, 8, 38) * (9 + hill * 0.68);
     if (x > 0 && x < 32) {
-      const distance = Math.abs(this.events(s).station - s);
+      const distance = Math.abs(stationsAround(s).nearest.metres - s);
       height *= Math.max(smooth(distance, 32, 52), smooth(x, 19, 32));
     }
     return -0.29 + height - 7 * smooth(a, 68, 116);
@@ -157,13 +165,14 @@ export class Route {
       group = new T.Group(),
       land = new Shapes();
     const rng = random(this.seed ^ Math.imul(index, 0x45d9f3b));
+    const detail = random(this.seed ^ Math.imul(index, 0x6721a49));
     const plan = this.events(start);
     const { entrance, exit } = plan;
-    const stop = plan.station;
+    const stop = stationsAround(start).nearest.metres;
     const byStation = start === stop || start === stop - step;
     const bore = plan.tunnelOpen && start >= entrance && start < exit;
-    const cycle = T.MathUtils.euclideanModulo(index, 64);
-    const double = plan.crossing && cycle >= 30 && cycle < 44;
+    const cycle = T.MathUtils.euclideanModulo(index, circuit / step);
+    const double = plan.crossing && cycle * step >= sidingStart && cycle * step < sidingEnd;
     const obstacles: number[][] = [];
     const stacks: T.Vector3[] = [];
     group.userData = { obstacles, stacks };
@@ -182,6 +191,13 @@ export class Route {
       const coast = x < -9 ? '#828477' : green[n];
       const current = route.region(s - 44),
         next = route.region(s + 44);
+      const forest = woodland(s);
+      if (forest > 0 && (x > 0 || current === 2)) {
+        const turf = current === 2 ? field : coast;
+        return (
+          '#' + new T.Color(turf).lerp(new T.Color(green[n]).multiplyScalar(0.63), forest).getHexString()
+        );
+      }
       const colours = [coast, ochre[n], field, green[n]];
       if (current === next) return colours[current];
       const t = route.blend(
@@ -200,6 +216,7 @@ export class Route {
           grass(b, s + 2),
           grass(a, s + 2),
         ]);
+        land.groundLast(4, 1);
       }
       land.quad(
         '#947967',
@@ -208,6 +225,7 @@ export class Route {
         p(1.85, s + 2, -0.15),
         p(-1.85, s + 2, -0.15),
       );
+      land.groundLast(6, 2);
       land.beam('#655041', p(0, s, -0.49), p(0, s + 2, -0.49), 3.75, 0.66);
       for (const sign of [-1, 1]) {
         land.beam('#4e3930', p(sign * 0.915, s, -0.055), p(sign * 0.915, s + 2, -0.055), 0.14, 0.145);
@@ -216,10 +234,16 @@ export class Route {
           land.box('#654d3f', ...p(sign * 1.79, s, 0.29), 0.092, 1.27, 0.095);
           land.beam('#b56e3a', p(sign * 1.79, s, 0.88), p(sign * 1.79, s + 2, 0.88), 0.12);
           land.beam('#69493c', p(sign * 1.79, s, 0.39), p(sign * 1.79, s + 2, 0.39), 0.075);
+          if (s % 8 === 0) bridgePost(land, p(sign * 1.79, s), sign, s % 32 === 0);
           if (s % 8 === 0 && sign === 1) {
             const yaw = this.yaw(s);
             land.box('#715144', ...p(0, s, -6), 3.39, 11, 1.34, 0, yaw);
             land.box('#9d6d4b', ...p(0, s, -3.84), 3.72, 0.38, 1.72, 0, yaw);
+            land.box('#cd874b', ...p(0, s, -7.57), 3.91, 0.24, 2, 0, yaw);
+            for (const d of [-1, 1]) {
+              land.box('#aa6641', ...p(d * 1.72, s, -5.66), 0.32, 3.42, 1.12, 0, yaw);
+              land.box('#e8ae68', ...p(d * 1.89, s, -4.68), 0.12, 0.51, 0.5, 0, yaw);
+            }
             land.box('#615252', ...p(0, s, -8.5), 3.77, 1.7, 1.9, 0, yaw);
           }
           const arch = (k: number) => -1.15 - 0.17 * (T.MathUtils.euclideanModulo(k, 8) - 4) ** 2;
@@ -248,14 +272,14 @@ export class Route {
       if ((byStation && x > 0) || (double && x < 0 && x > -8.4) || y < -4 || this.height(4, s) < -2)
         continue;
       const area = this.region(s);
+      const wheat = area === 2 && (woodland(s) === 0 || woodland(s) < rng());
       if (area === 1 && rng() < 0.85) continue;
-      const h = area === 2 ? 0.46 + rng() * 0.57 : 0.12 + rng() * 0.46;
-      const c =
-        area === 2
-          ? pick(['#f9cf45', '#ffec90', '#f4b03c', '#fff6bf'])
-          : area === 1
-            ? '#c69146'
-            : pick(['#739b2f', '#598e35', '#daea60', '#f2e96c', '#afd737']);
+      const h = wheat ? 0.46 + rng() * 0.57 : 0.12 + rng() * 0.46;
+      const c = wheat
+        ? pick(['#f9cf45', '#ffec90', '#f4b03c', '#fff6bf'])
+        : area === 1
+          ? '#c69146'
+          : pick(['#739b2f', '#598e35', '#daea60', '#f2e96c', '#afd737']);
       for (let j = -1; j <= 1; j++) {
         land.tri(
           c,
@@ -265,7 +289,7 @@ export class Route {
         );
         land.bendLast(1);
       }
-      if (area === 2) {
+      if (wheat) {
         // Crossed seed heads keep their silhouette when seen from a side window.
         land.tri(c, [xx, y - 0.06, z - 0.07], [xx, y - 0.06, z + 0.07], [xx + 0.06, y + h, z]);
         land.bendLast(1);
@@ -279,15 +303,14 @@ export class Route {
         land.bendLast(6);
       }
       if (rng() < 0.23) {
-        const col =
-          area === 2
-            ? pick(['#d23f32', '#fff1a9', '#ee632a', '#fcdd82'])
-            : pick(['#fffde5', '#fffde5', '#ffb426', '#fffceb', '#ff8355']);
+        const col = wheat
+          ? pick(['#d23f32', '#fff1a9', '#ee632a', '#fcdd82'])
+          : pick(['#fffde5', '#fffde5', '#ffb426', '#fffceb', '#ff8355']);
         for (let j = 0; j < 3; j++) {
           const a = xx + rng() * 0.34,
             b = y + h + rng() * 0.22;
-          land.quad(col, [a - 0.096, b, z], [a, b + 0.09, z], [a + 0.09, b, z], [a, b - 0.085, z]);
-          land.bendLast(6);
+          if (j === 0 || (j === 1 && area !== 1))
+            blossom(land, a, y, z + (j - 0.5) * 0.18, b - y, col, detail() * 6.28);
         }
       }
     }
@@ -297,14 +320,33 @@ export class Route {
       if (bore || (byStation && x > 0) || (double && x < 0 && x > -8.4) || this.height(4, s) < -2)
         continue;
       const h = rng() * 0.78;
-      land.ball(
-        this.region(s) === 1 ? '#a36247' : pick(['#9a9b77', '#76865d', '#638d32', '#89965a']),
-        ...ground(x, s),
-        h * 1.7,
-        h,
-        h * 1.5,
-        true,
-      );
+      const canyon = this.region(s) === 1;
+      const c = canyon ? '#a36247' : pick(['#9a9b77', '#76865d', '#638d32', '#89965a']);
+      const [rx, ry, rz] = ground(x, s);
+      land.ball(c, rx, ry, rz, h * (1.2 + detail()), h, h * (0.85 + detail()), true);
+      if (h > 0.36) {
+        const dir = Math.sign(x);
+        land.ball(
+          canyon ? '#ce8454' : '#9baf56',
+          rx + dir * h,
+          ry,
+          rz + 0.56 * h,
+          h,
+          0.51 * h,
+          0.78 * h,
+          true,
+        );
+        land.ball(
+          canyon ? '#8e5140' : '#748451',
+          rx - dir * h * 0.74,
+          ry,
+          rz - 0.98 * h,
+          h * 0.61,
+          0.39 * h,
+          0.6 * h,
+          true,
+        );
+      }
     }
     // Keep moving landmarks on the same chunk as their foundations.
     function place(model: T.Mesh, x: number, s: number, scale: number, yaw = 0, y = route.height(x, s)) {
@@ -345,6 +387,15 @@ export class Route {
       } else if (plan.landmark === 1)
         place(aqueduct, x, s, 1, 0.46 * plan.lakeSide, 0).name = 'aqueduct';
     }
+    const woods = woodland(start + step / 2);
+    if (woods > 0) {
+      const grow = random(this.seed ^ Math.imul(index, 11737));
+      for (let j = 0; j < Math.round(16 * woods); j++) {
+        const side = region === 0 || j % 2 ? 1 : -1;
+        const gap = plan.windmills.includes(cycle) ? 42 : 14;
+        place(trees[j % 3], side * (gap + grow() * 26), start + grow() * step, 0.76 + grow() * 0.85);
+      }
+    }
     if (region === 0) {
       for (let i = 0; i < 11; i++)
         place(
@@ -377,15 +428,8 @@ export class Route {
           const x = sign * (39 + rng() * 12),
             s = start + rng() * step;
           const h = 21 + 13 * rng();
-          land.tube(
-            pick(['#914e39', '#ac6143', '#c57449', '#87483d']),
-            ...p(x, s, h / 2 - 3),
-            7 + rng() * 5,
-            h,
-            'y',
-            0.7,
-            7,
-          );
+          const tint = pick(['#914e39', '#ac6143', '#c57449', '#87483d']);
+          sandstone(land, p(x, s, -3), 7 + rng() * 5, h, tint, detail);
         }
         const x = sign * (sign === 1 ? 17 : 31);
         const s = start + 10;
@@ -415,6 +459,11 @@ export class Route {
       }
     }
     if (region === 2) {
+      if (!byStation && woods < 0.15 && !plan.windmills.includes(cycle)) {
+        const x = (detail() > 0.5 ? 1 : -1) * (17 + detail() * 8);
+        hay(land, ground(x, start + 9));
+        if (detail() < 0.5) hay(land, ground(x + 3, start + 11));
+      }
       for (let i = 0; i < 12; i++) {
         const sign = rng() < 0.5 ? 1 : -1;
         place(trees[i % 3], sign * (45 + rng() * 34), start + 9 + rng() * 14, 0.65 + rng() * 0.52);

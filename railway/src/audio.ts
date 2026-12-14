@@ -1,3 +1,4 @@
+import { Rain } from './rain';
 import { TravelMusic } from './music';
 
 // Keep the rail joints and exhaust locked to travelled distance, even at half speed.
@@ -12,8 +13,10 @@ export class RailwayAudio {
   private lastPass = 0;
   private inStation = false;
   private surf = this.ctx.createGain();
-  private shower?: GainNode;
-  private lastRain = 0;
+  private shower?: Rain;
+  private side = 0;
+  private outside = this.ctx.createBiquadFilter();
+  private outsideGain = this.ctx.createGain();
   private soundtrack = this.ctx.createGain();
   private score?: TravelMusic;
 
@@ -30,12 +33,15 @@ export class RailwayAudio {
     limiter.ratio.value = 12;
     limiter.connect(this.ctx.destination);
     this.gain.connect(limiter);
+    this.outside.type = 'lowpass';
+    this.outside.frequency.value = 14000;
+    this.outside.connect(this.outsideGain).connect(this.gain);
     this.soundtrack.gain.value = 0;
     this.soundtrack.connect(limiter);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    this.wind(330, 1.05);
-    this.wind(1300, 0.12);
+    this.wind(330, 0.85, undefined, this.outsideGain);
+    this.wind(1300, 0.12, undefined, this.outsideGain);
     // A slow swell to the left of the track and a short return off the canyon walls.
     const coast = this.ctx.createStereoPanner(),
       swell = this.ctx.createOscillator(),
@@ -48,16 +54,16 @@ export class RailwayAudio {
     swell.connect(depth).connect(waves.gain);
     swell.start();
     this.wind(970, 0.67, undefined, waves);
-    waves.connect(coast).connect(this.surf).connect(this.gain);
+    waves.connect(coast).connect(this.surf).connect(this.outside);
     const delay = this.ctx.createDelay();
     delay.delayTime.value = 0.196;
-    this.rails.connect(this.gain);
-    this.rails.connect(delay).connect(this.echo).connect(this.gain);
+    this.rails.connect(this.outside);
+    this.rails.connect(delay).connect(this.echo).connect(this.outside);
     this.echo.gain.value = 0;
     const otherTrack = this.ctx.createStereoPanner();
     otherTrack.pan.value = -0.78;
     this.passing.gain.value = 0;
-    this.passing.connect(otherTrack).connect(this.gain);
+    this.passing.connect(otherTrack).connect(this.outside);
     this.wind(1450, 0.94, undefined, this.passing);
     this.surf.gain.value = 0;
   }
@@ -127,41 +133,15 @@ export class RailwayAudio {
       }
     }
   }
-  private rainLevel(amount: number) {
-    if (amount === this.lastRain) return;
-    this.lastRain = amount;
-    if (!this.shower) {
-      // A diffuse hiss with scattered drops hitting the carriage roof.
-      // Bake both channels once, then follow the weather with one gain envelope.
-      const rate = this.ctx.sampleRate;
-      const loop = this.ctx.createBuffer(2, 7 * rate, rate);
-      for (let ch = 0; ch < 2; ch++) {
-        const data = loop.getChannelData(ch);
-        let soft = 0;
-        for (let i = 0; i < data.length; i++) {
-          soft += 0.39 * (Math.random() * 2 - 1 - soft);
-          data[i] = soft * 0.16;
-        }
-        for (let i = 0; i < 650; i++) {
-          const at = Math.floor(Math.random() * data.length);
-          const pitch = 760 + 3100 * Math.random();
-          const level = 0.04 + Math.random() ** 3 * 0.23;
-          for (let j = 0; j < rate * 0.038; j++) {
-            const t = j / rate;
-            data[(at + j) % data.length] +=
-              level * Math.sin(2 * Math.PI * pitch * t) * Math.exp(-156 * t);
-          }
-        }
-      }
-      const source = this.ctx.createBufferSource();
-      source.buffer = loop;
-      source.loop = true;
-      this.shower = this.ctx.createGain();
-      this.shower.gain.value = 0;
-      source.connect(this.shower).connect(this.gain);
-      source.start();
+  weather(rain: number, side: number, night: number, audible: boolean) {
+    this.score?.setMood(rain, night);
+    if (rain > 0 && audible && !this.shower) this.shower = new Rain(this.ctx, this.gain);
+    this.shower?.set(audible ? rain : 0, side);
+    if (this.side !== side) {
+      this.outside.frequency.setTargetAtTime(side ? 1420 : 14000, this.ctx.currentTime, 0.14);
+      this.outsideGain.gain.setTargetAtTime(side ? 0.39 : 1, this.ctx.currentTime, 0.14);
+      this.side = side;
     }
-    this.shower.gain.setTargetAtTime(amount, this.ctx.currentTime, 0.24);
   }
   step(
     s: number,
@@ -169,7 +149,6 @@ export class RailwayAudio {
     effects: { tunnel: number; passing: number; station: number; rain: number },
   ) {
     const now = this.ctx.currentTime;
-    this.rainLevel(effects.rain);
     if (!this.inStation && effects.station > 0.7) this.platformBell();
     this.inStation = effects.station > 0.7;
     if (effects.passing > 0 || this.lastPass > 0)

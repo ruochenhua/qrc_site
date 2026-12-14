@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { fields } from './geography';
 import { Shapes, pi, type Point } from './shapes';
 
 const teal = '#125052',
@@ -96,8 +97,8 @@ export function airship(material: T.Material) {
   // Two flights per circuit. Each has a fixed world-space crossing point.
   // The reset is beyond the distance at which the horizon shader fades out.
   function update(s: number, trackX: (d: number) => number, seconds: number) {
-    const flight = Math.round((s - 120) / 1024);
-    const crossing = flight * 1024 + (flight % 2 === 0 ? 132 : 232);
+    const flight = Math.round((s - 120) / fields);
+    const crossing = flight * fields + (flight % 2 === 0 ? 132 : 232);
     const elapsed = s - crossing;
     group.visible = Math.abs(elapsed) < 270;
     if (!group.visible) return;

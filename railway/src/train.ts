@@ -9,6 +9,11 @@ const dark = '#102f35',
   black = '#191f2a',
   wine = '#9d3831';
 
+// 1 = iron or paint, 2 = brass, 3 = arched roof, 4 = coach body, 5 = coach brass.
+const rollingStock = (c: string) => (c === gold || c === brass || c === '#ecce96' ? 2 : 1);
+const roofColours = new Set(['#64777a', '#516368', '#374851', '#293941']);
+const coachFinish = (c: string) => (roofColours.has(c) ? 3 : rollingStock(c) === 2 ? 5 : 4);
+
 function chassis(m: Shapes, length: number) {
   m.box(black, 0, 0.85, 0, 2.48, 0.43, length);
   m.box(iron, 0, 1.06, 0, 2.84, 0.15, length + 0.08);
@@ -23,7 +28,7 @@ function chassis(m: Shapes, length: number) {
   }
 }
 function wheels(radius: number) {
-  const m = new Shapes();
+  const m = new Shapes(rollingStock);
   for (const s of [-1, 1]) {
     m.tube(black, s * 0.91, 0, 0, radius, 0.27, 'x', 1, 24);
     m.tube('#94908a', s * 1.055, 0, 0, radius * 0.93, 0.03, 'x', 1, 24);
@@ -122,7 +127,7 @@ function windowFrame(m: Shapes, s: number, z: number) {
 }
 
 function carriage(jade: string) {
-  const m = new Shapes();
+  const m = new Shapes(coachFinish);
   chassis(m, 8);
   m.box(jade, 0, 2.38, 0, 2.67, 2.45, 7.91);
   for (const y of [1.29, 1.38, 2.05, 3.49, 3.58]) m.box(gold, 0, y, 0, 2.72, 0.037, 7.99);
@@ -176,7 +181,7 @@ function carriage(jade: string) {
   return m.mesh();
 }
 function engine(jade: string) {
-  const m = new Shapes();
+  const m = new Shapes(rollingStock);
   chassis(m, 8);
   m.tube(dark, 0, 2.12, -0.95, 1.03, 5.56, 'z', 1, 32);
   for (let i = -3; i <= 1; i++) m.tube(gold, 0, 2.12, i, 1.065, 0.083, 'z', 1, 32);
@@ -217,7 +222,10 @@ function engine(jade: string) {
   return m.mesh();
 }
 
-export function train(livery = '#11524b') {
+export const paints = { jade: '#11524b', wine: '#8b3044', blue: '#214a80' };
+export type Paint = keyof typeof paints;
+
+export function train(livery: string = paints.jade) {
   const coach = carriage(livery);
   const small = wheels(0.47),
     large = wheels(0.79);
@@ -231,7 +239,7 @@ export function train(livery = '#11524b') {
       group.add(axle);
       return axle;
     });
-    const rods = new Shapes();
+    const rods = new Shapes(rollingStock);
     if (i === 2) for (const s of [-1, 1]) rods.box('#ecce96', s * 1.25, 0.82, 0.3, 0.09, 0.13, 3.76);
     if (i === 2)
       for (const s of [-1, 1])
@@ -243,10 +251,22 @@ export function train(livery = '#11524b') {
     if (i === 2) group.add(rod);
     return {
       group,
+      body,
       roll(distance: number) {
         for (const axle of axles) axle.rotation.x = -distance / (axle.position.y - 0.03);
         rod.position.set(0, 0.41 * Math.cos(-distance / 0.79), 0.41 * Math.sin(-distance / 0.79));
       },
     };
   });
+}
+
+// Only swap the stationary body meshes. Wheels, animation and shadow layers stay intact.
+export function repaint(cars: ReturnType<typeof train>, paint: Paint) {
+  const colour = paints[paint];
+  const coach = carriage(colour).geometry;
+  const cab = engine(colour).geometry;
+  cars[0].body.geometry.dispose();
+  cars[2].body.geometry.dispose();
+  cars[0].body.geometry = cars[1].body.geometry = coach;
+  cars[2].body.geometry = cab;
 }

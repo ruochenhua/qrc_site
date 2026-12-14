@@ -1,18 +1,26 @@
 import { themes } from './music';
 import { createScene } from './scene';
-import { regions } from './route';
+import type { Decor } from './cabinDecor';
+import type { Paint } from './train';
+import { createAtlas } from './atlas';
+import { createSouvenirs } from './souvenirs';
+import { regions, locationAt, stationsAround, stations } from './geography';
 import { RailwayAudio } from './audio';
 import type { Light, Weather } from './weather';
+import { frameGate } from './playback';
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const canvas = $<HTMLCanvasElement>('#journey');
 const volume = $<HTMLInputElement>('#volume'),
   musicVolume = $<HTMLInputElement>('#music-volume'),
-  hide = $<HTMLInputElement>('#hide');
+  hide = $<HTMLInputElement>('#hide'),
+  economy = $<HTMLInputElement>('#economy');
 const views = $('#views'),
   cameras = [...views.querySelectorAll('button')];
 const journal = $<HTMLDialogElement>('#journal');
+const atlas = $<HTMLDialogElement>('#atlas');
+let drawAtlas: ReturnType<typeof createAtlas> | undefined;
 const speeds = [1, 1.5, 2, 0.5];
 let speed = 1,
   view = 0,
@@ -25,20 +33,27 @@ let speed = 1,
   region = 0;
 let audio: RailwayAudio | undefined, ride: ReturnType<typeof createScene> | undefined;
 const preferencesKey = 'qrc.railway.settings.v1';
-const skyChoices = document.querySelectorAll<HTMLInputElement>('.sky-choice input');
-function skySettings() {
+const choices = document.querySelectorAll<HTMLInputElement>('.sky-choice input');
+function appearance() {
   return {
+    lamp: $<HTMLInputElement>('input[name="lamp"]:checked').value as Decor['lamp'],
+    trim: $<HTMLInputElement>('input[name="trim"]:checked').value as Decor['trim'],
+    clock: $<HTMLInputElement>('input[name="clock"]:checked').value as Decor['clock'],
+    paint: $<HTMLInputElement>('input[name="paint"]:checked').value as Paint,
     light: $<HTMLInputElement>('input[name="light"]:checked').value as Light,
     weather: $<HTMLInputElement>('input[name="weather"]:checked').value as Weather,
   };
 }
-function applySky() {
-  const { light, weather } = skySettings();
+function applyAppearance() {
+  const { light, weather, paint, ...decor } = appearance();
+  ride?.setDecor(decor);
+  ride?.setPaint(paint);
+  $('#window').dataset.paint = paint;
   ride?.setWeather(light, weather);
 }
-skyChoices.forEach((choice) => {
+choices.forEach((choice) => {
   choice.onchange = () => {
-    applySky();
+    applyAppearance();
     remember();
   };
 });
@@ -51,8 +66,9 @@ function remember() {
         speed,
         view,
         rightWindow,
-        ...skySettings(),
+        ...appearance(),
         hide: hide.checked,
+        economy: economy.checked,
         volume: volume.valueAsNumber,
         music: musicVolume.valueAsNumber,
       }),
@@ -68,8 +84,9 @@ function restore() {
     if (Number.isFinite(prefs.volume)) volume.valueAsNumber = prefs.volume;
     if (Number.isFinite(prefs.music)) musicVolume.valueAsNumber = prefs.music;
     hide.checked = prefs.hide === true;
+    economy.checked = prefs.economy === true;
     rightWindow = prefs.rightWindow === true;
-    for (const choice of skyChoices) {
+    for (const choice of choices) {
       if (prefs[choice.name] === choice.value) choice.checked = true;
     }
     if (Number.isInteger(prefs.view) && cameras[prefs.view]) choose(prefs.view);
@@ -79,6 +96,10 @@ function restore() {
   }
 }
 hide.onchange = remember;
+economy.onchange = () => {
+  ride?.setEconomy(economy.checked);
+  remember();
+};
 volume.onchange = remember;
 musicVolume.onchange = remember;
 function icon(id: string, name: string, label: string) {
@@ -166,6 +187,10 @@ function choose(i: number) {
   remember();
 }
 cameras.forEach((button, i) => (button.onclick = () => choose(i)));
+$('#inspect-cabin').onclick = () => {
+  choose(2);
+  $<HTMLDialogElement>('#settings').close();
+};
 $('.reset').onclick = () => {
   rightWindow = false;
   choose(0);
@@ -205,21 +230,53 @@ function announceRegion(index: number) {
   $('#arrival').replaceChildren(title);
   announced = index;
 }
+const line = $('#line');
+const stops = regions.map(([name]) => {
+  const tag = document.createElement('span');
+  tag.textContent = name;
+  line.append(tag);
+  return tag;
+});
+function loadSouvenirs() {
+  try {
+    return createSouvenirs(localStorage);
+  } catch {
+    return createSouvenirs();
+  }
+}
+const souvenirs = loadSouvenirs();
+function showSouvenirs() {
+  for (const { name, charm, souvenir } of stations) {
+    const tag = $(`#keepsakes [data-charm="${charm}"]`);
+    const found = souvenirs.collected.has(charm);
+    tag.classList.toggle('found', found);
+    tag.querySelector('strong')!.textContent = souvenir;
+    tag.querySelector('span')!.textContent = name + (found ? ' · 已挂上' : ' · 未收集');
+  }
+}
+showSouvenirs();
 let lastStamp = '';
 let lastStop = -1;
 function updateJournal() {
-  const stamp = region + '-' + (metres / 1000).toFixed(2);
+  const { progress, terrain } = locationAt(metres);
+  const stamp = region + '-' + terrain + '-' + (metres / 1000).toFixed(2);
+  line.style.setProperty('--position', (((region + progress) / stops.length) * 100).toFixed(2) + '%');
   if (lastStamp === stamp) return;
   lastStamp = stamp;
-  $('#stamp').textContent = regions[region][0];
+  stops.forEach((el, i) => el.setAttribute('aria-current', i === region ? 'location' : 'false'));
+  $('#stamp').textContent = regions[region][0] + ' · ' + terrain;
   $('#entry').textContent = entries[region];
   $('#distance').textContent = '已行驶 ' + (metres / 1000).toFixed(2) + ' km';
 }
 document.querySelectorAll<HTMLButtonElement>('[data-dialog]').forEach((btn) => {
   const dlg = $<HTMLDialogElement>('#' + btn.dataset.dialog);
   btn.onclick = () => {
-    updateJournal();
     dlg.showModal();
+    if (dlg === journal) updateJournal();
+    if (dlg === atlas) {
+      drawAtlas ??= createAtlas(atlas);
+      drawAtlas(metres);
+    }
   };
   dlg.querySelector<HTMLButtonElement>('.close')!.onclick = () => dlg.close();
   dlg.onclick = (e) => {
@@ -240,17 +297,23 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('#play').click();
   }
+  if (e.code === 'KeyG') $('[data-dialog="atlas"]').click();
   if (e.code === 'KeyB') $('#music').click();
   if (e.code === 'KeyM') $('#sound').click();
   if (e.code === 'KeyC') choose((view + 1) % cameras.length);
 });
 let last = performance.now();
+const shouldDraw = frameGate();
 document.addEventListener('visibilitychange', () => {
   last = performance.now();
   syncVolume();
 });
 function frame(now: number) {
   if (!ride) return;
+  if (!shouldDraw(now, economy.checked && running && !document.hidden)) {
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.max(0, Math.min(0.12, (now - last) / 1000));
   last = now;
   if (!document.hidden && running) {
@@ -258,17 +321,27 @@ function frame(now: number) {
     metres += dt * speed * 10;
   }
   ride.trackFrame(running && !document.hidden ? dt : 0);
-  region = ride.render(metres, view, elapsed, rightWindow);
-  if (running && !document.hidden && !muted) audio?.step(metres, speed, ride.effects);
+  if (souvenirs.collected.size < stations.length && souvenirs.visit(metres)) showSouvenirs();
+  region = ride.render(metres, view, elapsed, rightWindow, souvenirs.collected);
+  if (audio && running && !document.hidden && (!muted || musicOn)) {
+    audio.weather(
+      ride.effects.rain,
+      view === 2 ? (rightWindow ? 1 : -1) : 0,
+      ride.effects.night,
+      !muted,
+    );
+    if (!muted) audio.step(metres, speed, ride.effects);
+  }
   if (announced !== region) announceRegion(region);
-  const { station, stationName } = ride.events(metres);
-  if (metres >= station && station !== lastStop) {
+  const { metres: station, name: stationName } = stationsAround(metres).previous;
+  if (station >= 0 && station !== lastStop) {
     lastStop = station;
     $('#station').textContent = stationName;
     $('#mileage').textContent = (station / 1000).toFixed(2) + ' km';
     $('#postmark').hidden = false;
   }
-  if (journal.open) updateJournal();
+  if (atlas.open && running) drawAtlas?.(metres);
+  if (journal.open && running) updateJournal();
   if (
     hide.checked &&
     now - lastActivity > 5000 &&
@@ -288,11 +361,9 @@ function fallback() {
 canvas.addEventListener('webglcontextlost', fallback);
 try {
   restore();
-  ride = createScene(canvas, () => {
-    updateJournal();
-    journal.showModal();
-  });
-  applySky();
+  ride = createScene(canvas, (target) => $(`[data-dialog="${target}"]`).click());
+  applyAppearance();
+  ride.setEconomy(economy.checked);
   requestAnimationFrame(frame);
 } catch (error) {
   console.error(error);

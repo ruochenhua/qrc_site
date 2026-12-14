@@ -13,10 +13,20 @@ export function town(clock: boolean) {
   for (const side of [-1, 1]) {
     for (const sign of [-1, 1]) b.box(frame, r * sign, h / 2, side * r, 0.39, h, 0.39);
     for (let y = 2; y < h - 3; y += 4) {
-      b.box(copper, 0, y - 1.7, 0, r * 2.16, 0.3, r * 2.16);
+      if (side === 1) b.box(copper, 0, y - 1.7, 0, r * 2.16, 0.3, r * 2.16);
       for (const dx of [-1, 0, 1]) {
         b.illuminate(() => b.box(ink, dx * r * 0.61, y, side * r, 1.04, 2.38, 0.28));
-        b.box(ink, r * side, y, dx * r * 0.61, 0.28, 2.38, 1.04);
+        const u = dx * r * 0.61,
+          v = side * (r + 0.18);
+        b.illuminate(() => b.box(ink, r * side, y, u, 0.28, 2.38, 1.04));
+        for (const [dy, w, c] of [
+          [-1.19, 1.38, frame],
+          [0.48, 1.11, copper],
+          [1.19, 1.36, frame],
+        ] as const) {
+          b.box(c, u, y + dy, v, w, 0.12, 0.18);
+          b.box(c, v, y + dy, u, 0.18, 0.12, w);
+        }
       }
     }
     if (clock) {
@@ -116,24 +126,35 @@ export function tree(type: number) {
       }
     }
   } else {
-    for (let i = 0; i < 19; i++) {
+    // Forked limbs carry a darker skirt and small sunlit leaf clusters.
+    const broad = type === 1;
+    const leaves = broad
+      ? ['#215748', '#398054', '#70a844', '#bdd951']
+      : ['#446b45', '#699742', '#a7c740', '#e1dc62'];
+    for (let i = 0; i < 15; i++) {
       const a = i * 2.4,
-        r = 2.72 * Math.sqrt(i / 19),
-        y = 6.8 - r * 0.72 + rng() * 0.75;
+        r = (broad ? 2.6 : 2.14) * Math.sqrt(i / 15);
       const x = r * Math.sin(a),
         z = r * Math.cos(a);
-      if (i % 4 === 0) m.beam('#644c37', [0, 2.4, 0], [x, y, z], 0.22);
-      m.ball(type === 1 ? '#346f4b' : '#497c41', x, y - 0.93, z, 2, 1.6, 2, true);
-      m.ball(
-        i % 3 === 0 ? '#a1bf44' : type === 1 ? '#66a63b' : '#92b93e',
-        x - 0.29,
-        y,
-        z,
-        1.87,
-        1.46,
-        1.87,
-        true,
-      );
+      const y = 6.92 - r * (broad ? 0.85 : 1.09) + rng() * 1.1;
+      if (i % 2 === 0) {
+        const fork: [number, number, number] = [x * 0.65, y - 1.68, z * 0.65];
+        m.beam('#563d32', [0, 1.86 + rng(), 0], fork, 0.24);
+        m.beam('#80543a', fork, [x, y, z], 0.145);
+      }
+      const w = 1.31 + rng() * 0.67;
+      m.ball(leaves[0], x, y - 0.83, z, w, 1.32, w * 0.91, true);
+      m.ball(leaves[1], x - 0.18, y, z, w * 1.03, 1.24, w, true);
+      m.ball(leaves[2], x - 0.38, y + 0.56, z + 0.14, w * 0.87, 0.96, w * 0.84, true);
+      for (let j = 0; j < 5; j++) {
+        const t = j * 1.26 + a;
+        const u = x - 0.36 + w * 0.74 * Math.sin(t),
+          v = z + w * 0.74 * Math.cos(t);
+        const k = y + 0.51 + rng() * 0.64;
+        const c = leaves[j % 3 === 0 ? 3 : 2];
+        m.tri(c, [u - 0.47, k, v], [u + 0.41, k - 0.18, v + 0.15], [u, k + 0.33, v + 0.28]);
+        m.tri(c, [u, k - 0.14, v - 0.56], [u + 0.2, k + 0.34, v], [u + 0.1, k, v + 0.35]);
+      }
     }
   }
   return m.mesh();
@@ -160,6 +181,21 @@ export function lighthouse() {
     );
     b.box(ink, 0, j * 3.48, radius - 0.089, 0.48, 1.05, 0.17);
   }
+  for (let i = 0; i < 9; i++) {
+    const a = (i * 2 * pi) / 9;
+    b.ball(
+      i % 2 ? '#656777' : '#848382',
+      Math.cos(a) * 6.2,
+      -7.8,
+      Math.sin(a) * 6,
+      2.4,
+      2.1 + (i % 3),
+      2,
+      true,
+    );
+  }
+  for (const y of [1.56, 5.04, 8.52, 12, 15.48])
+    b.tube('#883e32', 0, y, 0, 2.75 - y * 0.068, 0.13, 'y', 1, 24);
   b.tube(ink, 0, 15.55, 0, 2.52, 0.46, 'y', 1, 24);
   b.illuminate(() => b.tube(gold, 0, 16.93, 0, 1.27, 2.45, 'y', 1, 20));
   b.tube('#c13722', 0, 18.91, 0, 1.94, 1.6, 'y', 0.06, 24);
@@ -189,6 +225,18 @@ export function windmill() {
   m.tube(frame, 0, 10, 1.4, 0.33, 3.06, 'z');
   for (const y of [2, 6, 9]) m.box(ink, 0, y, 2.86 - y * 0.088, 0.75, 1.35, 0.34);
   for (const y of [3.6, 7.42]) m.tube(copper, 0, y, 0, 3.15 - y * 0.09, 0.22);
+  // Timber walk at the base, cleared by the projecting sail axle.
+  m.tube(frame, 0, 3.54, 0, 2.91, 0.22, 'y', 1, 16);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * pi) / 8,
+      t = a + pi / 8;
+    const x = 2.84 * Math.sin(a),
+      z = 2.84 * Math.cos(a);
+
+    m.box(frame, x, 4, z, 0.1, 1, 0.1);
+
+    m.beam(cream, [x, 4.45, z], [2.84 * Math.sin(t), 4.45, 2.84 * Math.cos(t)], 0.11);
+  }
   rotor.tube(copper, 0, 0, 0, 0.68, 0.75, 'z');
   for (let i = 0; i < 4; i++) {
     const a = (pi / 2) * i;
@@ -226,7 +274,21 @@ export function foundry() {
         b.box(c, i * 1.83, y, 4.5 * sign, 1, 1.89, 0.24);
       }
   }
+  for (const side of [-1, 1]) {
+    for (const y of [1.8, 4.8, 7.8]) {
+      b.box('#ef9351', side * 5.14, y, 0, 0.13, 0.105, 9.1);
+      b.box('#ef9351', 0, y, side * 4.64, 10, 0.105, 0.13);
+    }
+    for (const u of [-4.22, -0.84, 0.84, 4.22]) b.box('#583733', side * 5.08, 4.55, u, 0.34, 9.96, 0.23);
+    for (const y of [10.66, 11.4]) b.box(copper, 0, y, side * 4.61, 10.6, 0.092, 0.085);
+    for (let i = -4; i <= 4; i++) b.box(frame, i * 1.29, 10.96, side * 4.61, 0.08, 1, 0.09);
+  }
   for (const x of [-2.55, 2.55]) {
+    for (const side of [-1, 1]) {
+      const d = Math.sign(x) * 4.19;
+      b.tube(copper, d, 5, side * 4.62, 0.19, 10, 'y', 1, 8);
+      b.box('#583731', x, 4.6, side * 4.61, 0.24, 9.5, 0.22);
+    }
     const h = x < 0 ? 14 : 9;
     b.tube('#593942', x, 10 + h / 2, 0, 1.13, h, 'y', 0.65);
     for (const y of [10.52, 10 + h * 0.67, 9.87 + h]) b.tube(copper, x, y, 0, 1.18, 0.62);

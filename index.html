@@ -9,8 +9,8 @@
       content="搭上 QRC-Eye 的蒸汽列车，穿过浮岛、黄铜城和镜湖，听一程风与车轮的声音。"
     />
     <link rel="icon" href="./assets/railway/mark.svg" />
-    <link rel="stylesheet" href="./assets/railway/style.css" />
-    <script defer src="./assets/railway/ride.js"></script>
+    <link rel="stylesheet" href="./assets/railway/style.css?v=1.6.3" />
+    <script defer src="./assets/railway/ride.js?v=1.6.3"></script>
   </head>
   <body>
     <main>
@@ -23,6 +23,9 @@
       <header>
         <div class="brand"><img src="./assets/railway/mark.svg" alt="" />QRC-Eye</div>
         <div class="actions">
+          <button data-dialog="atlas" class="glass" aria-label="沿线地图" title="沿线地图 (G)" aria-keyshortcuts="G">
+            <svg><use href="#fold" /></svg><span>沿线地图</span>
+          </button>
           <button data-dialog="journal" class="glass log">
             <svg><use href="#book" /></svg>旅行手记
           </button>
@@ -81,13 +84,65 @@
       </p>
       <div class="rule">✦</div>
       <div class="trip"><strong id="stamp"></strong><span id="distance"></span></div>
+      <div id="line" role="group" aria-label="沿线区域与当前位置"></div>
       <p id="entry"></p>
       <div id="postmark" hidden>
         <span>途经</span><strong id="station"></strong><span id="mileage"></span>
       </div>
+      <section id="keepsakes" aria-label="窗边纪念品">
+        <div data-charm="lighthouse">
+          <svg viewBox="0 0 40 48" aria-hidden="true">
+            <path d="M9 39h22m-19-1 4-20h8l4 20M12 18h16m-12-1v-6h8v6M13 11l7-5 7 5H13M20 6V3M5 9l6 4m24-4-6 4M5 44q4-3 8-1t7 0 7 0 8-1"/>
+            <path fill="currentColor" d="M15 24h10l1 5H14z"/>
+          </svg>
+          <div><strong></strong><span></span></div>
+        </div>
+        <div data-charm="mill">
+          <svg viewBox="0 0 40 48" aria-hidden="true">
+            <path d="M4 41h32M11 41l3-16m12 0 3 16M17 41v-8h6v8M20 18 8 6m12 12L32 6M20 18l12 12M20 18 8 30"/>
+            <path fill="currentColor" d="m8 6-3 3 9 9 3-3zm24 0-3-3-9 9 3 3zm0 24 3-3-9-9-3 3zM8 30l3 3 9-9-3-3z"/>
+            <circle cx="20" cy="18" r="2"/>
+          </svg>
+          <div><strong></strong><span></span></div>
+        </div>
+      </section>
       <a href="https://github.com/ruochenhua" target="_blank" rel="noopener noreferrer"
         >在 GitHub 找到我 ↗</a
       >
+    </dialog>
+    <dialog id="atlas" aria-labelledby="map-title">
+      <button class="close" aria-label="关闭地图">×</button>
+      <small>帝国铁道部　 /　 SURVEY 01</small>
+      <h2 id="map-title">沿线地图</h2>
+      <svg id="chart" viewBox="0 0 720 436" role="img" aria-labelledby="chart-description">
+        <title id="chart-description"></title>
+        <g id="rail-line">
+          <path d="M211 313 C177 296 117 263 151 216 S182 110 267 97" />
+          <path d="M267 97 C346 85 365 147 437 120 S528 97 557 146" />
+          <path d="M557 146 C591 203 558 211 584 253 S562 347 453 322" />
+          <path d="M453 322 C388 307 303 354 211 313" />
+        </g>
+        <use href="#rail-line" class="sleepers" />
+        <g id="districts">
+          <text x="86" y="178"></text>
+          <text x="382" y="73"></text>
+          <text x="644" y="181"></text>
+          <text x="336" y="385"></text>
+        </g>
+        <g id="map-stations">
+          <g><circle r="9" /><text x="21" y="8"></text></g>
+          <g><circle r="9" /><text x="-21" y="8" text-anchor="end"></text></g>
+        </g>
+        <g id="map-train">
+          <circle r="20" fill="#b23519" opacity=".2" />
+          <circle r="13" fill="#be3e1e" stroke="#fff7db" stroke-width="3" />
+          <path d="M7 0 -5 -6 -2 0 -5 6Z" fill="#fff7db" />
+        </g>
+      </svg>
+      <div class="map-info">
+        <div><span>当前位置</span><strong id="map-region"></strong></div>
+        <div><span>下一站</span><strong id="map-next"></strong></div>
+      </div>
     </dialog>
     <dialog id="settings" aria-labelledby="settings-title">
       <button class="close" aria-label="关闭设置">×</button>
@@ -106,16 +161,44 @@
         <label><input type="radio" name="weather" value="clear" />晴朗</label>
         <label><input type="radio" name="weather" value="rain" />细雨</label>
       </div>
+      <div class="sky-choice paints" role="radiogroup" aria-label="车漆">
+        <span>车漆</span>
+        <label><input type="radio" name="paint" value="jade" checked />松绿</label>
+        <label><input type="radio" name="paint" value="wine" />酒红</label>
+        <label><input type="radio" name="paint" value="blue" />靛蓝</label>
+      </div>
+      <details class="decor">
+        <summary>车厢陈设</summary>
+        <div class="sky-choice" role="radiogroup" aria-label="台灯">
+          <span>台灯</span>
+          <label><input type="radio" name="lamp" value="green" checked />绿釉铜灯</label>
+          <label><input type="radio" name="lamp" value="amber" />琥珀花灯</label>
+        </div>
+        <div class="sky-choice" role="radiogroup" aria-label="窗框">
+          <span>窗框</span>
+          <label><input type="radio" name="trim" value="lacquer" checked />车漆镶铜</label>
+          <label><input type="radio" name="trim" value="walnut" />胡桃木</label>
+        </div>
+        <div class="sky-choice" role="radiogroup" aria-label="挂钟">
+          <span>挂钟</span>
+          <label><input type="radio" name="clock" value="round" checked />黄铜圆钟</label>
+          <label><input type="radio" name="clock" value="square" />珐琅方钟</label>
+        </div>
+        <button id="inspect-cabin" type="button">切到靠窗视角</button>
+      </details>
       <label>音乐音量 <input type="range" id="music-volume" min="0" max="100" value="48" /></label>
       <label>环境音量 <input type="range" id="volume" min="0" max="100" value="26" /></label>
       <label>自动隐藏界面 <input type="checkbox" id="hide" /></label>
+      <label>省电模式 <span>最高 30 帧/秒</span><input type="checkbox" id="economy" /></label>
       <button class="reset">恢复默认镜头</button>
       <p>
-        点击列车打开手记。拖动调整视角，滚轮缩放。按空格暂停或继续，按 C 切换机位，按 B
-        开关配乐，按 M 开关环境音。当前区域的配乐是《<span id="track">晴空慢车</span>》。
+        点击列车打开手记，拖动调整视角。靠窗时可以翻阅桌上的地图和手记，点击台灯开关灯光。途经车站会挂上纪念品，点击吊饰可查看收藏。<span class="shortcuts">滚轮缩放，空格暂停或继续，按 G 打开地图，按 C 切换机位，按 B 开关配乐，按 M 开关环境音。</span>当前配乐《<span id="track">晴空慢车</span>》。
       </p>
     </dialog>
     <svg class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="fold" viewBox="0 0 24 24">
+        <path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" />
+      </symbol>
       <symbol id="book" viewBox="0 0 24 24">
         <path d="M12 6C8 3 5 4 2 4v15q5-1 10 1 5-2 10-1V4q-6-1-10 2v14" />
       </symbol>

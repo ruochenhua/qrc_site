@@ -15,9 +15,23 @@ const surface = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide
 
 // Bake cel shading into vertex colours and batch a whole rigid part into one draw call.
 export class Shapes {
+  // Optional per-vertex finish index for models sharing the landscape shader.
+  private finishes: number[] = [];
+  constructor(private readonly finish?: (colour: string) => number) {}
   private positions: number[] = [];
   private colours: number[] = [];
   private flexible: number[] = [];
+  private ground: number[] = [];
+  groundLast(count: number, kind: 1 | 2) {
+    const end = this.positions.length / 3;
+    for (let i = end - count; i < end; i++) this.ground[i] = kind;
+  }
+  // The cliffs above a tunnel share its mileage but receive outdoor lighting.
+  exteriorRock(draw: () => void) {
+    const start = this.positions.length / 3;
+    draw();
+    for (let i = start; i < this.positions.length / 3; i++) this.ground[i] = 3;
+  }
   private lamps: number[] = [];
   // Give windows and lamps their own emission mask without splitting a mesh.
   illuminate(draw: () => void) {
@@ -49,6 +63,10 @@ export class Shapes {
     const rot = new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz));
     const offset = this.positions.length / 3;
     tint.set(colour);
+    if (this.finish) {
+      this.finishes.length = offset + position.count;
+      this.finishes.fill(this.finish(colour), offset);
+    }
     for (let i = 0; i < position.count; i++) {
       vertex.fromBufferAttribute(position, i);
       vertex.set(vertex.x * w, vertex.y * h, vertex.z * d).applyQuaternion(rot);
@@ -159,6 +177,10 @@ export class Shapes {
   tri(c: string, a: Point, b: Point, d: Point) {
     const i = this.positions.length / 3;
     this.positions.push(...a, ...b, ...d);
+    if (this.finish) {
+      const id = this.finish(c);
+      this.finishes.push(id, id, id);
+    }
     tint.set(c);
     for (let j = 0; j < 3; j++) this.colours.push(tint.r, tint.g, tint.b);
     this.indices.push(i, i + 1, i + 2);
@@ -172,6 +194,7 @@ export class Shapes {
     this.positions.push(...a, ...b, ...c, ...d);
     this.indices.push(i, i + 1, i + 2, i + 2, i + 3, i);
     for (const colour of colours) {
+      if (this.finish) this.finishes.push(this.finish(colour));
       tint.set(colour);
       this.colours.push(tint.r, tint.g, tint.b);
     }
@@ -180,10 +203,16 @@ export class Shapes {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.colours, 3));
+    if (this.finish) g.setAttribute('finish', new T.Uint8BufferAttribute(this.finishes, 1));
     if (this.flexible.length) {
       const mask = new Uint8Array(this.positions.length / 3);
       for (const i of this.flexible) mask[i] = 1;
       g.setAttribute('bend', new T.BufferAttribute(mask, 1));
+    }
+    if (this.ground.length) {
+      const ground = new Uint8Array(this.positions.length / 3);
+      ground.set(this.ground);
+      g.setAttribute('ground', new T.BufferAttribute(ground, 1));
     }
     if (this.lamps.length) {
       const lamps = new Uint8Array(this.positions.length / 3);

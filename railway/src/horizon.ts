@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { random } from './shapes';
+import { cloudTexture } from './clouds';
 import { lightShader } from './sunlight';
 
 // The sky and the last visible fragments of each chunk must agree for every
@@ -7,6 +9,10 @@ const landscape = /* glsl */ `
   uniform sampler2D panorama;
   uniform float travel;
   uniform float seconds;
+  uniform sampler2D vapour;
+  vec2 wind(){
+    return vec2(-.0019,.00043)*seconds;
+  }
   uniform vec2 portal;
   uniform sampler2D canyon;
   uniform vec3 climate;
@@ -81,9 +87,44 @@ const landscape = /* glsl */ `
   float reflectionPath(float angle, float ripple) {
     return exp(-abs(sin(angle)+.036*ripple)*17.)*step(0.,cos(angle));
   }
+  // A curved upper sky keeps the drift finite near the horizon. Project
+  // using the ray, not screen UVs, including the reflected ray in the lake.
+  vec3 movingSky(vec3 sky,float angle,float elev,float clear){
+    if(elev<.025)return sky;
+    vec2 direction=vec2(sin(angle),-cos(angle));
+    vec2 uv=direction*(.22*cos(elev)/(.26+sin(elev)));
+    vec2 drift=wind();
+    vec2 origin=(cameraPosition.xz-vec2(0.,travel))*.00018;
+    float lower=texture2D(vapour,uv+drift+origin).r;
+    float upper=texture2D(vapour,uv*1.62+drift*.47+origin*.54+.32).r;
+    float wet=atmosphere.z;
+    float density=.76*lower+.24*upper+.105*wet;
+    float cover=smoothstep(.495,.635,density);
+    float edge=smoothstep(.504,.57,density)*(1.-smoothstep(.57,.615,density));
+    float veil=smoothstep(.025,.255,elev)*mix(clear,1.,smoothstep(.21,.36,elev));
+    float high=smoothstep(.1,.8,elev);
+    vec3 cloud=palette(vec3(.64,.85,1.),vec3(1.,.47,.32),vec3(.07,.126,.237));
+    cloud=mix(cloud,haze()*.65,wet);
+    float light=1.-.85*atmosphere.y;
+    cloud+=vec3(.32,.24,.15)*light*(1.-wet)*edge;
+    sky=mix(sky,cloud,veil*(.44+.19*high)*cover);
+    // Thin, moving sunbeams converge toward the setting sun. Keep a soft
+    // falloff over distant ridges and suppress them in rain and moonlight.
+    float dusk=atmosphere.x;
+    float az=angle-.205;
+    vec2 sun=vec2(sin(az)*cos(elev),elev-.142);
+    float reach=(1.-smoothstep(.09,.53,length(sun)))*smoothstep(.7,.93,cos(az));
+    if(dusk>0. && reach>0.){
+      vec2 axis=sun/max(.03,length(sun));
+      float gaps=texture2D(vapour,axis*.22+drift+.19).r;
+      float shaft=smoothstep(.5,.67,gaps)*smoothstep(.045,.11,length(sun));
+      sky+=vec3(.43,.227,.085)*shaft*reach*dusk*(1.-wet)*clear*(1.-cover);
+    }
+    return sky;
+  }
   vec3 skyColour(float angle, float elev) {
     vec3 c=backdrop(angle,elev);
-    if(dot(atmosphere,vec3(1.))<.0001) return c;
+
     float brightness=dot(c,vec3(.23,.65,.12));
     float high=smoothstep(.016,.57,elev);
     float clouds=smoothstep(.39,.96,brightness);
@@ -98,6 +139,7 @@ const landscape = /* glsl */ `
     float openSky=max(smoothstep(.32,.6,c.b-c.r),smoothstep(.57,.8,brightness));
     openSky=mix(openSky,1.,smoothstep(.19,.34,elev));
     openSky=mix(openSky,1.,climate.x*smoothstep(.04,.12,elev));
+    if(dot(atmosphere,vec3(1.))<.0001) return movingSky(c,angle,elev,openSky);
     float clearSky=smoothstep(.075,.18,elev)*openSky;
     if(atmosphere.y>0. && clearSky>0.)
       night+=vec3(.84,.92,1.)*stars(angle,elev)*clearSky*(1.-.93*clouds);
@@ -121,7 +163,8 @@ const landscape = /* glsl */ `
       sky=mix(sky,moon,disc*openSky*atmosphere.y);
     }
     vec3 overcast=palette(vec3(.26,.37,.46),vec3(.38,.246,.25),vec3(.032,.064,.119));
-    return mix(sky,overcast*(.39+.85*brightness-.27*high),atmosphere.z);
+    sky=mix(sky,overcast*(.39+.85*brightness-.27*high),atmosphere.z);
+    return movingSky(sky,angle,elev,openSky);
   }
   vec3 horizon(vec3 ray) {
     float angle = atan(ray.x,-ray.z);
@@ -168,6 +211,7 @@ export function horizon(lighting: Record<string, T.IUniform>, loaded: () => void
   const uniforms = {
     atmosphere: { value: new T.Vector3() },
     climate: { value: climate },
+    vapour: { value: cloudTexture() },
     panorama: painting('sky.png'),
     canyon: painting('brass.png'),
     travel: { value: 0 },
@@ -199,21 +243,39 @@ export function horizon(lighting: Record<string, T.IUniform>, loaded: () => void
   );
   // Draw last so opaque foreground pixels don't also shade the whole sky.
   sky.renderOrder = 10;
+  // One mipmapped pigment swatch for the entire route. Coordinates follow
+  // the railway origin, so the grain stays on the ground across chunk swaps.
+  const rng = random(718);
+  const pigment = new T.DataTexture(
+    Uint8Array.from({ length: 128 * 128 }, () => rng() * 256),
+    128,
+    128,
+    T.RedFormat,
+  );
+  pigment.wrapS = pigment.wrapT = T.RepeatWrapping;
+  pigment.magFilter = T.LinearFilter;
+  pigment.minFilter = T.LinearMipMapLinearFilter;
+  pigment.generateMipmaps = true;
+  pigment.needsUpdate = true;
   const terrain = new T.ShaderMaterial({
-    uniforms: { ...uniforms, ...lighting },
+    uniforms: { ...uniforms, ...lighting, pigment: { value: pigment } },
     vertexColors: true,
     side: T.DoubleSide,
     vertexShader: `
       varying vec3 world;
       varying vec3 tint;
-      attribute float bend, lamp;
-      varying float emission;
+      attribute float bend, lamp, ground, finish;
+      varying float emission, substrate, surfaceKind;
+      varying vec3 localPos;
       uniform float travel;
       uniform float seconds;
       void main(){
         world=(modelMatrix*vec4(position,1.)).xyz;
         tint=color;
         emission=lamp;
+        substrate=ground;
+        surfaceKind=finish;
+        localPos=position;
         if(bend>0.){
           vec2 field=vec2(world.x,world.z-travel);
           float gust=sin(dot(field,vec2(.53,.21))-seconds*2.)+.43*sin(dot(field,vec2(-.24,.61))-seconds*2.7);
@@ -229,21 +291,51 @@ export function horizon(lighting: Record<string, T.IUniform>, loaded: () => void
       `
       varying vec3 world;
       varying vec3 tint;
-      varying float emission;
+      varying float emission, substrate, surfaceKind;
+      varying vec3 localPos;
       uniform vec4 headlight;
+      uniform sampler2D pigment;
       void main(){
+        vec3 normal=cross(dFdx(world),dFdy(world));
+        normal*=inversesqrt(max(dot(normal,normal),1.e-18));
         if (world.y < waterLevel) discard;
         vec3 delta=world-cameraPosition;
         float d=length(delta);
         float fade=max(smoothstep(141.,201.,d),smoothstep(101.,155.,world.z));
-        vec3 litScene=daylight(tint,world);
+        vec3 base=tint;
+        if(substrate>.5 && substrate<2.5){
+          vec2 p=vec2(world.x,world.z-travel);
+          if(substrate>1.5){
+            float gravel=texture2D(pigment,p/10.).r;
+            base*=.56+.85*gravel;
+          }else{
+            float broad=texture2D(pigment,p*vec2(.003,.006)).r;
+            float fine=texture2D(pigment,p*vec2(.026,.061)).r;
+            float wash=.75+.31*broad+.16*fine;
+            float crop=climate.y*smoothstep(.20,.50,tint.r-tint.b);
+            float rows=sin(dot(p,vec2(1.32,.45))+.52*sin(p.y*.16)+world.y*.42);
+            wash+=crop*(.105*rows+.07*smoothstep(.55,.7,broad))*(1.-smoothstep(46.,108.,d));
+            base*=wash;
+          }
+        }
+        vec3 litScene=daylight(base,world,normal,-delta/d,surfaceKind);
         float lamps=min(1.,.73*atmosphere.x+atmosphere.y+.24*atmosphere.z);
         litScene+=emission*lamps*vec3(1.,.48,.107)*(.66+.47*tint.r);
-        float veil=mix(.62*smoothstep(27.,185.,d),.87*smoothstep(8.,128.,d),atmosphere.z);
+        if(surfaceKind>3.5 && lamps>0.){
+          // A soft wash beneath each row of arched windows, in coach space.
+          float side=smoothstep(1.18,1.32,abs(localPos.x))*(1.-smoothstep(3.4,3.92,abs(localPos.z)));
+          float panes=.79+.21*cos(localPos.z*5.818);
+          float rear=smoothstep(3.9,4.,abs(localPos.z))*(1.-smoothstep(.2,.92,abs(localPos.x)));
+          float glow=1.-smoothstep(.22,1.19,abs(localPos.y-2.68));
+          litScene+=vec3(.22,.072,.012)*glow*(side*panes+rear)*lamps;
+        }
+        float low=1.-smoothstep(1.,24.,world.y);
+        float veil=mix(.57*smoothstep(27.,182.,d)+.22*low*smoothstep(55.,156.,d),
+                       .87*smoothstep(8.,128.,d),atmosphere.z);
         vec3 c=mix(litScene,haze(),veil);
         float inside=smoothstep(-1.,5.,min(portal.x-world.z,world.z-portal.y))*
                      (1.-smoothstep(10.,11.,world.y));
-        if(inside>0.) {
+        if(inside>0. && substrate<2.5) {
           float lamp=pow(.5+.5*cos((world.z-portal.x+4.)*.785398),3.);
           vec3 glow=vec3(.78,.34,.095)*lamp*(1.-smoothstep(1.,6.,abs(world.y-3.2)));
           float lit=smoothstep(.64,.91,tint.r)*smoothstep(.40,.71,tint.g);
@@ -261,12 +353,14 @@ export function horizon(lighting: Record<string, T.IUniform>, loaded: () => void
           float power=focus*smoothstep(0.,4.,along)*(1.-smoothstep(6.,38.,along));
           c+=beam*power*vec3(1.,.59,.22)*(tint+.06);
         }
+        if(surfaceKind<.5 && world.y<.67 && world.y> -1.5 && d<78.)
+          c=mix(c,undercarriage(c,world,lamps*(1.-inside),normal.y),1.-smoothstep(58.,78.,d));
         if(fade>0.) c=mix(c,horizon(delta/d),fade);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
   });
-  Object.assign(terrain.defaultAttributeValues, { bend: [0], lamp: [0] });
+  Object.assign(terrain.defaultAttributeValues, { bend: [0], lamp: [0], ground: [0], finish: [0] });
   return {
     sky,
     terrain,

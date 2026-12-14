@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { circuit, fields, lake, origin } from './geography';
 import { Shapes, pi } from './shapes';
 
 // Two articulated wings, dark wingtips and a forked tail. Keep one shared
@@ -30,10 +31,10 @@ export function flock(material: T.Material) {
     return { bird, left, right };
   });
   function update(s: number, seconds: number, trackX: (s: number) => number) {
-    const lap = Math.floor((s + 94) / 2048);
+    const lap = Math.floor((s + origin) / circuit);
     // A flock over the cliffs and another crossing low over the lake.
-    const coast = s - lap * 2048 < 875;
-    const centre = lap * 2048 + (coast ? 132 : 1700);
+    const coast = s - lap * circuit < fields;
+    const centre = lap * circuit + (coast ? 132 : lake + 332);
     group.visible = Math.abs(centre - s) < 277;
     if (!group.visible) return;
     const phase = seconds * 0.139 + lap * 3.7;

@@ -1,7 +1,8 @@
 import { MathUtils } from 'three';
+import { sandstone } from './scenery';
 import { Shapes, random, pi, type Point } from './shapes';
 
-export const circuit = 2048;
+import { circuit, fields, lake as lakeStart, valley, step, sidingStart, sidingEnd } from './geography';
 export const passingLane = -6.4;
 type Position = (x: number, s: number, y: number) => Point;
 
@@ -10,28 +11,25 @@ export function itinerary(seed: number, lap: number) {
   const rand = random(seed ^ Math.imul(lap + 1, 0x9e3779b1));
   rand();
   const base = lap * circuit;
-  const entrance = base + 672 + 32 * Math.floor(rand() * 3);
+  const entrance = base + valley + 160 + step * Math.floor(rand() * 3);
   const exit = entrance + (rand() < 0.5 ? 64 : 96);
-  const meeting = base + 1152 + rand() * 64;
-  // Alternate the setting of the station, and vary the view from the bridge.
-  // Keep the two signature encounters on the first circuit.
-  const coast = lap % 2 === 0;
-  const station = base + (coast ? 192 : 1312) + 32 * Math.floor(rand() * 3);
-  const stationName = coast ? '晴汐站' : '风穗站';
+  const meeting = base + fields + 128 + rand() * 64;
+  // Keep both signature encounters on the first circuit.
   const tunnelOpen = lap === 0 || rand() < 0.7;
   const crossing = lap === 0 || !tunnelOpen || rand() < 0.58;
   const lighthouse = lap === 0 ? 2 : 1 + Math.floor(rand() * 3);
-  const secondBeacon = 9 + Math.floor(rand() * 3);
-  const lake = base + 1600 + 32 * Math.floor(rand() * 8);
+  const secondBeacon = 18 + Math.floor(rand() * 3);
+  const lake = base + lakeStart + 96 + step * Math.floor(rand() * 14);
   const landmark = MathUtils.euclideanModulo(lap + seed, 3);
   const lakeSide = rand() < 0.5 ? -1 : 1;
-  const windmills = Array.from({ length: 5 }, (_, i) => 30 + i * 3 + Math.floor(rand() * 3));
+  const windmills = Array.from(
+    { length: 5 },
+    (_, i) => fields / step - 1 + i * 5 + Math.floor(rand() * 3),
+  );
   return {
     entrance,
     exit,
     meeting,
-    station,
-    stationName,
     tunnelOpen,
     crossing,
     lighthouse,
@@ -44,11 +42,15 @@ export function itinerary(seed: number, lap: number) {
 }
 export function lane(s: number) {
   const u = MathUtils.euclideanModulo(s, circuit);
-  return passingLane * MathUtils.smoothstep(u, 960, 1024) * (1 - MathUtils.smoothstep(u, 1344, 1408));
+  return (
+    passingLane *
+    MathUtils.smoothstep(u, sidingStart, fields) *
+    (1 - MathUtils.smoothstep(u, sidingEnd - 64, sidingEnd))
+  );
 }
 
 export function siding(m: Shapes, p: Position, start: number) {
-  for (let s = start; s < start + 32; s += 2) {
+  for (let s = start; s < start + step; s += 2) {
     const x = lane(s),
       next = lane(s + 2);
     if (!x && !next) continue;
@@ -66,7 +68,7 @@ export function siding(m: Shapes, p: Position, start: number) {
         m.box('#69483d', ...p(lane(k), k, -0.14), 2.81, 0.12, 0.24, 0, Math.atan2(a[0] - b[0], 2));
     }
     const u = s % circuit;
-    if (u === 1024 || u === 1344) {
+    if (u === fields || u === sidingEnd - 64) {
       m.tube('#3c3a39', ...p(-9, s, 2.25), 0.115, 5.4);
       m.box('#263337', ...p(-9, s, 4.7), 0.83, 1.65, 0.49);
       for (const sign of [-1, 1]) {
@@ -85,7 +87,7 @@ export function tunnel(m: Shapes, p: Position, start: number, entrance: number, 
   const stones = ['#645047', '#725950', '#876957', '#96745a'];
   const iron = '#3c383a',
     trim = '#be874e';
-  for (let s = start; s < start + 32; s += 2) {
+  for (let s = start; s < start + step; s += 2) {
     const rib = s % 8 === 0;
     for (let i = 0; i < 20; i++) {
       m.quad(
@@ -124,24 +126,19 @@ export function tunnel(m: Shapes, p: Position, start: number, entrance: number, 
   }
   // Staggered sandstone columns above and to each side of the bore.
   const rng = random(start * 7919);
-  for (let row = 0; row < 3; row++) {
-    const s = start + 10 + row * 6;
-    for (let i = -4; i <= 4; i++) {
-      const base = Math.abs(i) <= 1 ? 10.9 : -3;
-      const top = 19 + rng() * 11 - Math.abs(i) * 1.24;
-      m.tube(
-        rng() > 0.5 ? '#ba6947' : '#a75a42',
-        ...p(i * 10, s, (top + base) / 2),
-        8.1,
-        top - base,
-        'y',
-        0.8,
-        8,
-      );
+  const strata = random(start * 3449);
+  m.exteriorRock(() => {
+    for (let row = 0; row < 3; row++) {
+      const s = start + 10 + row * 6;
+      for (let i = -4; i <= 4; i++) {
+        const base = Math.abs(i) <= 1 ? 12.4 : -3;
+        const top = 19 + rng() * 11 - Math.abs(i) * 1.24;
+        sandstone(m, p(i * 10, s, base), 8.1, top - base, rng() > 0.5 ? '#ba6947' : '#a75a42', strata);
+      }
     }
-  }
+  });
   for (const end of [entrance, exit]) {
-    if (end === entrance ? start !== end : start + 32 !== end) continue;
+    if (end === entrance ? start !== end : start + step !== end) continue;
     const sign = end === entrance ? -1 : 1;
     for (const side of [-1, 1]) {
       m.box('#775447', ...p(side * 12, end, 5), 12, 12, 2);

@@ -99,7 +99,7 @@ export function windowDrops(seconds: T.IUniform<number>) {
   const uniforms = { seconds, aspect: { value: 1 }, strength: { value: 0 }, side: { value: 1 } };
   const material = new T.ShaderMaterial({
     transparent: true,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false,
     uniforms,
     vertexShader: `
@@ -113,12 +113,12 @@ export function windowDrops(seconds: T.IUniform<number>) {
         vec2 center=seed.xy*2.-1.;
         center.y-=slide*.38;
         center.x=side*(center.x+slide*.074+.002*sin(16.*slide));
-        vec2 scale=vec2(1./aspect,1.)*min(1.,aspect);
-        float size=.005+.012*seed.z*seed.z;
+        vec2 scale=vec2(.91/aspect,1.)*min(1.,aspect*1.36);
+        float size=.0036+.009*seed.z*seed.z;
         p=position.xy;
         p.y=p.y*1.55+.45;
         fade=smoothstep(0.,.08,age)*(1.-smoothstep(.77,1.,age));
-        gl_Position=vec4(center+p*scale*size,0.,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(center*vec2(1.,.41)+p*scale*size,0.,1.);
       }`,
     fragmentShader: `
       uniform float strength;
