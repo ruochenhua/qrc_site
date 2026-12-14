@@ -167,19 +167,25 @@ $('#camera').onclick = () => toggleViews(views.hidden);
 document.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('nav')) toggleViews(false);
 });
+function resetCamera() {
+  if (!ride) return;
+  ride.reset();
+  // Keep paused camera picking in sync with the controls, even before the next frame.
+  if (!running) ride.render(metres, view, elapsed, rightWindow, souvenirs.collected);
+}
 function syncWindow() {
   $('#swap').textContent = rightWindow ? '← 看左窗' : '看右窗 →';
 }
 $('#swap').onclick = () => {
   rightWindow = !rightWindow;
-  ride?.reset();
+  resetCamera();
   syncWindow();
   remember();
 };
 function choose(i: number) {
   view = i;
   syncWindow();
-  ride?.reset();
+  resetCamera();
   cameras.forEach((btn, j) => btn.setAttribute('aria-pressed', String(i === j)));
   $('#camera span').textContent = cameras[i].textContent;
   $('#window').hidden = view !== 2;
